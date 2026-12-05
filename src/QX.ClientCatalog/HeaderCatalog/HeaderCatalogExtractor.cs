@@ -25,7 +25,7 @@ internal interface IHeaderCatalogExtractor
 
 internal sealed class HeaderCatalogExtractor : IHeaderCatalogExtractor
 {
-    const string FlashExtractorRevision = "flash-fast-header-v9";
+    const string FlashExtractorRevision = "flash-fast-header-v10";
 
     readonly SignatureDatabase _flash_names;
 

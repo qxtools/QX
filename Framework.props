@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <QxFrameworkVersion>0.1.6</QxFrameworkVersion>
+    <QxFrameworkVersion>0.1.7</QxFrameworkVersion>
     <IsPackable>false</IsPackable>
     <PackageId>$(MSBuildProjectName).Internal</PackageId>
     <QxNodaTimeVersion>3.3.5</QxNodaTimeVersion>

@@ -27,7 +27,6 @@ public sealed partial class FlashHeaderNameResolver
         foreach (FlashHeaderDefinition definition in map.Outgoing)
             Resolve(definition, incoming: false, overwrite);
         ResolveByUsage(map);
-        ApplyGEarthNames(map);
     }
 
     void Resolve(FlashHeaderDefinition definition, bool incoming, bool overwrite)

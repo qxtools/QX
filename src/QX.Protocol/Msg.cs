@@ -2060,6 +2060,8 @@ public static class Msg
         public const string Quit = "Quit";
         /// <summary>The outgoing Flash message <c>RateFlat</c>.</summary>
         public const string RateFlat = "RateFlat";
+        /// <summary>The outgoing Flash message <c>RecolorFurniture</c>, also named <c>FurniRecolor</c>.</summary>
+        public const string RecolorFurniture = "RecolorFurniture";
         /// <summary>The outgoing Flash message <c>RecycleItems</c>.</summary>
         public const string RecycleItems = "RecycleItems";
         /// <summary>The outgoing Flash message <c>RedeemCommunityGoalPrize</c>.</summary>
