@@ -175,7 +175,7 @@ public static class Msg
         public const string ClubGiftSelected = "ClubGiftSelected";
         /// <summary>The incoming Flash message <c>CoinsChestContents</c>.</summary>
         public const string CoinsChestContents = "CoinsChestContents";
-        /// <summary>The incoming Flash message <c>CollapsedCategories</c>.</summary>
+        /// <summary>The incoming Flash message <c>CollapsedCategories</c>, also named <c>NavigatorCollapsedCategories</c>.</summary>
         public const string CollapsedCategories = "CollapsedCategories";
         /// <summary>The incoming Flash message <c>CollectableMintableItemTypes</c>.</summary>
         public const string CollectableMintableItemTypes = "CollectableMintableItemTypes";
@@ -257,7 +257,7 @@ public static class Msg
         public const string Doorbell = "Doorbell";
         /// <summary>The incoming Flash message <c>ElementPointer</c>.</summary>
         public const string ElementPointer = "ElementPointer";
-        /// <summary>The incoming Flash message <c>EmailStatus</c>.</summary>
+        /// <summary>The incoming Flash message <c>EmailStatus</c>, also named <c>EmailStatusResult</c>.</summary>
         public const string EmailStatus = "EmailStatus";
         /// <summary>The incoming Flash message <c>EmeraldBalance</c>.</summary>
         public const string EmeraldBalance = "EmeraldBalance";
@@ -689,7 +689,7 @@ public static class Msg
         public const string NavigatorSettings = "NavigatorSettings";
         /// <summary>The incoming Flash message <c>NestBreedingSuccess</c>.</summary>
         public const string NestBreedingSuccess = "NestBreedingSuccess";
-        /// <summary>The incoming Flash message <c>NewConsoleMessage</c>.</summary>
+        /// <summary>The incoming Flash message <c>NewConsoleMessage</c>, also named <c>NewConsole</c>.</summary>
         public const string NewConsoleMessage = "NewConsoleMessage";
         /// <summary>The incoming Flash message <c>NewFriendRequest</c>.</summary>
         public const string NewFriendRequest = "NewFriendRequest";
@@ -711,7 +711,7 @@ public static class Msg
         public const string NftCollectionsScore = "NftCollectionsScore";
         /// <summary>The incoming Flash message <c>NftEmeraldConvertResult</c>.</summary>
         public const string NftEmeraldConvertResult = "NftEmeraldConvertResult";
-        /// <summary>The incoming Flash message <c>NftMarketplaceBuyOfferResult</c>.</summary>
+        /// <summary>The incoming Flash message <c>NftMarketplaceBuyOfferResult</c>, also named <c>NftMarketplaceBuyResult</c>.</summary>
         public const string NftMarketplaceBuyOfferResult = "NftMarketplaceBuyOfferResult";
         /// <summary>The incoming Flash message <c>NftMarketplaceItemStats</c>.</summary>
         public const string NftMarketplaceItemStats = "NftMarketplaceItemStats";
@@ -897,7 +897,7 @@ public static class Msg
         public const string RewardTrackProgress = "RewardTrackProgress";
         /// <summary>The incoming Flash message <c>RewardTracks</c>.</summary>
         public const string RewardTracks = "RewardTracks";
-        /// <summary>The incoming Flash message <c>Room</c>.</summary>
+        /// <summary>The incoming Flash message <c>Room</c>, also named <c>RoomEvent</c>.</summary>
         public const string Room = "Room";
         /// <summary>The incoming Flash message <c>RoomAdError</c>.</summary>
         public const string RoomAdError = "RoomAdError";
@@ -1163,7 +1163,7 @@ public static class Msg
         public const string WiredFurniVariable = "WiredFurniVariable";
         /// <summary>The incoming Flash message <c>WiredLinkConfiguration</c>.</summary>
         public const string WiredLinkConfiguration = "WiredLinkConfiguration";
-        /// <summary>The incoming Flash message <c>WiredLinkConfigurationInvalidated</c>.</summary>
+        /// <summary>The incoming Flash message <c>WiredLinkConfigurationInvalidated</c>, also named <c>WiredLinkInvalidated</c>.</summary>
         public const string WiredLinkConfigurationInvalidated = "WiredLinkConfigurationInvalidated";
         /// <summary>The incoming Flash message <c>WiredLinkConnections</c>.</summary>
         public const string WiredLinkConnections = "WiredLinkConnections";
@@ -1322,12 +1322,10 @@ public static class Msg
         public const string CallForHelpFromSelfie = "CallForHelpFromSelfie";
         /// <summary>The outgoing Flash message <c>CanCreateRoom</c>.</summary>
         public const string CanCreateRoom = "CanCreateRoom";
-        /// <summary>The outgoing Flash message <c>Cancel</c>.</summary>
+        /// <summary>The outgoing Flash message <c>Cancel</c>, also named <c>CancelEvent</c>.</summary>
         public const string Cancel = "Cancel";
         /// <summary>The outgoing Flash message <c>CancelAllMarketplaceOffers</c>.</summary>
         public const string CancelAllMarketplaceOffers = "CancelAllMarketplaceOffers";
-        /// <summary>The outgoing Flash message <c>CancelEvent</c>.</summary>
-        public const string CancelEvent = "CancelEvent";
         /// <summary>The outgoing Flash message <c>CancelMarketplaceOffer</c>.</summary>
         public const string CancelMarketplaceOffer = "CancelMarketplaceOffer";
         /// <summary>The outgoing Flash message <c>CancelPetBreeding</c>.</summary>
@@ -1444,10 +1442,8 @@ public static class Msg
         public const string Disconnect = "Disconnect";
         /// <summary>The outgoing Flash message <c>DropCarryItem</c>.</summary>
         public const string DropCarryItem = "DropCarryItem";
-        /// <summary>The outgoing Flash message <c>Edit</c>.</summary>
+        /// <summary>The outgoing Flash message <c>Edit</c>, also named <c>EditEvent</c>.</summary>
         public const string Edit = "Edit";
-        /// <summary>The outgoing Flash message <c>EditEvent</c>.</summary>
-        public const string EditEvent = "EditEvent";
         /// <summary>The outgoing Flash message <c>EnterOneWayDoor</c>.</summary>
         public const string EnterOneWayDoor = "EnterOneWayDoor";
         /// <summary>The outgoing Flash message <c>EventLog</c>.</summary>
@@ -1968,11 +1964,11 @@ public static class Msg
         public const string NftCollectiblesClaimBonusItem = "NftCollectiblesClaimBonusItem";
         /// <summary>The outgoing Flash message <c>NftCollectiblesClaimRewardItem</c>.</summary>
         public const string NftCollectiblesClaimRewardItem = "NftCollectiblesClaimRewardItem";
-        /// <summary>The outgoing Flash message <c>NftMarketplaceBuyOffer</c>.</summary>
+        /// <summary>The outgoing Flash message <c>NftMarketplaceBuyOffer</c>, also named <c>BuyNftMarketplaceOffer</c>.</summary>
         public const string NftMarketplaceBuyOffer = "NftMarketplaceBuyOffer";
-        /// <summary>The outgoing Flash message <c>NftMarketplaceGetItemStats</c>.</summary>
+        /// <summary>The outgoing Flash message <c>NftMarketplaceGetItemStats</c>, also named <c>GetNftMarketplaceItemStats</c>.</summary>
         public const string NftMarketplaceGetItemStats = "NftMarketplaceGetItemStats";
-        /// <summary>The outgoing Flash message <c>NftMarketplaceMakeOffer</c>.</summary>
+        /// <summary>The outgoing Flash message <c>NftMarketplaceMakeOffer</c>, also named <c>MakeNftMarketplaceOffer</c>.</summary>
         public const string NftMarketplaceMakeOffer = "NftMarketplaceMakeOffer";
         /// <summary>The outgoing Flash message <c>NftStorePurchase</c>.</summary>
         public const string NftStorePurchase = "NftStorePurchase";
@@ -2216,7 +2212,7 @@ public static class Msg
         public const string SetCustomStackingHeight = "SetCustomStackingHeight";
         /// <summary>The outgoing Flash message <c>SetDiscordPreferences</c>.</summary>
         public const string SetDiscordPreferences = "SetDiscordPreferences";
-        /// <summary>The outgoing Flash message <c>SetFurnitureLabelData</c>.</summary>
+        /// <summary>The outgoing Flash message <c>SetFurnitureLabelData</c>, also named <c>SetFurnitureLabel</c>.</summary>
         public const string SetFurnitureLabelData = "SetFurnitureLabelData";
         /// <summary>The outgoing Flash message <c>SetFurnitureLabelSettings</c>.</summary>
         public const string SetFurnitureLabelSettings = "SetFurnitureLabelSettings";
@@ -2272,7 +2268,7 @@ public static class Msg
         public const string StartTyping = "StartTyping";
         /// <summary>The outgoing Flash message <c>SubmitRoomToCompetition</c>.</summary>
         public const string SubmitRoomToCompetition = "SubmitRoomToCompetition";
-        /// <summary>The outgoing Flash message <c>SynchronizeSharedAddons</c>.</summary>
+        /// <summary>The outgoing Flash message <c>SynchronizeSharedAddons</c>, also named <c>SynchronizeVariableAddon</c>.</summary>
         public const string SynchronizeSharedAddons = "SynchronizeSharedAddons";
         /// <summary>The outgoing Flash message <c>ThrowDice</c>.</summary>
         public const string ThrowDice = "ThrowDice";
@@ -2346,7 +2342,7 @@ public static class Msg
         public const string UseFurniture = "UseFurniture";
         /// <summary>The outgoing Flash message <c>UseWallItem</c>.</summary>
         public const string UseWallItem = "UseWallItem";
-        /// <summary>The outgoing Flash message <c>VariableLeaderboardReplaceSubscription</c>.</summary>
+        /// <summary>The outgoing Flash message <c>VariableLeaderboardReplaceSubscription</c>, also named <c>VariableLeaderboardSubscribe</c>.</summary>
         public const string VariableLeaderboardReplaceSubscription = "VariableLeaderboardReplaceSubscription";
         /// <summary>The outgoing Flash message <c>VerifyCode</c>.</summary>
         public const string VerifyCode = "VerifyCode";
@@ -2390,7 +2386,7 @@ public static class Msg
         public const string WiredLinkCreateNetwork = "WiredLinkCreateNetwork";
         /// <summary>The outgoing Flash message <c>WiredLinkDeleteNetwork</c>.</summary>
         public const string WiredLinkDeleteNetwork = "WiredLinkDeleteNetwork";
-        /// <summary>The outgoing Flash message <c>WiredLinkGetConfiguration</c>.</summary>
+        /// <summary>The outgoing Flash message <c>WiredLinkGetConfiguration</c>, also named <c>WiredLinkOpen</c>.</summary>
         public const string WiredLinkGetConfiguration = "WiredLinkGetConfiguration";
         /// <summary>The outgoing Flash message <c>WiredLinkGetConnections</c>.</summary>
         public const string WiredLinkGetConnections = "WiredLinkGetConnections";

@@ -63,6 +63,12 @@ public sealed record WiredPermissions(bool CanModify, bool CanRead) : IParserCom
 public sealed record WiredEnvironment(bool HasClickUserWired, IReadOnlyList<string>? EnabledAchievements)
     : IParserComposer<WiredEnvironment>
 {
+    /// <summary>
+    /// Gets the optional trailing integer the hotel appends after the achievement list, which the Flash client does not read,
+    /// or <see langword="null"/> when the packet ends after the list.
+    /// </summary>
+    public int? FlashTrailingValue { get; init; }
+
     /// <summary>Parses the message from a packet.</summary>
     /// <param name="p">The packet reader.</param>
     public static WiredEnvironment Parse(in PacketReader p) =>
@@ -82,11 +88,20 @@ public sealed record WiredEnvironment(bool HasClickUserWired, IReadOnlyList<stri
                 list[i] = p.ReadString();
             achievements = list;
         }
-        return new WiredEnvironment(hasClickUserWired, achievements);
+        return new WiredEnvironment(hasClickUserWired, achievements)
+        {
+            FlashTrailingValue = p.Available switch
+            {
+                0 => null,
+                4 => p.ReadInt(),
+                _ => throw new InvalidDataException("Flash wired environment requires either no trailing data or one trailing integer after the achievement list.")
+            }
+        };
     }
 
     /// <summary>Composes the message into a packet.</summary>
     /// <param name="p">The packet writer.</param>
+    /// <remarks><see cref="FlashTrailingValue"/> is only written when <see cref="EnabledAchievements"/> is not <see langword="null"/>.</remarks>
     public void Compose(in PacketWriter p) =>
         FlashWire.Compose(this, in p, ComposeFlash);
 
@@ -106,6 +121,8 @@ public sealed record WiredEnvironment(bool HasClickUserWired, IReadOnlyList<stri
             p.WriteLength((Length)value.EnabledAchievements.Count);
             foreach (string a in value.EnabledAchievements)
                 p.WriteString(a);
+            if (value.FlashTrailingValue is int trailing_value)
+                p.WriteInt(trailing_value);
         }
     }
 }
@@ -620,13 +637,27 @@ public sealed record WiredRoomSettings(int ModifyPermissionMask, int ReadPermiss
 public sealed record WiredClickUserResponse(int Index, bool OpenMenu)
     : IParserComposer<WiredClickUserResponse>
 {
+    /// <summary>
+    /// Gets the optional trailing integer the hotel appends after the menu flag, which the Flash client does not read,
+    /// or <see langword="null"/> when the packet ends after the menu flag.
+    /// </summary>
+    public int? FlashTrailingValue { get; init; }
+
     /// <summary>Parses the message from a packet.</summary>
     /// <param name="p">The packet reader.</param>
     public static WiredClickUserResponse Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
     private static WiredClickUserResponse ParseFlash(in PacketReader p) =>
-        new(p.ReadInt(), p.ReadBool());
+        new(p.ReadInt(), p.ReadBool())
+        {
+            FlashTrailingValue = p.Available switch
+            {
+                0 => null,
+                4 => p.ReadInt(),
+                _ => throw new InvalidDataException("Flash wired click user response requires either no trailing data or one trailing integer.")
+            }
+        };
 
     /// <summary>Composes the message into a packet.</summary>
     /// <param name="p">The packet writer.</param>
@@ -637,6 +668,8 @@ public sealed record WiredClickUserResponse(int Index, bool OpenMenu)
     {
         p.WriteInt(value.Index);
         p.WriteBool(value.OpenMenu);
+        if (value.FlashTrailingValue is int trailing_value)
+            p.WriteInt(trailing_value);
     }
 }
 

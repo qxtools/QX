@@ -46,6 +46,12 @@ public sealed record AccountPreferences(
     int? ChatScrollSpeed = null,
     int? OnlineIndicatorPreference = null) : IParserComposer<AccountPreferences>
 {
+    /// <summary>
+    /// Gets the two trailing integers the hotel appends after the online indicator preference, which the Flash client does not read,
+    /// or <see langword="null"/> when the packet ends after that preference.
+    /// </summary>
+    public IReadOnlyList<int>? FlashTrailingValues { get; init; }
+
     /// <summary>Parses the fixed fields and each available optional field.</summary>
     /// <param name="p">The packet reader.</param>
     public static AccountPreferences Parse(in PacketReader p) =>
@@ -71,11 +77,19 @@ public sealed record AccountPreferences(
         p.Available > 0 ? p.ReadInt() : null,
         p.Available > 0 ? p.ReadInt() : null,
         p.Available > 0 ? p.ReadInt() : null,
-        p.Available > 0 ? p.ReadInt() : null);
+        p.Available > 0 ? p.ReadInt() : null)
+    {
+        FlashTrailingValues = p.Available switch
+        {
+            0 => null,
+            8 => [p.ReadInt(), p.ReadInt()],
+            _ => throw new InvalidDataException("Flash account preferences require either no trailing data or two trailing integers after the online indicator preference.")
+        }
+    };
 
     /// <summary>Writes the preferences without filling omitted optional fields.</summary>
     /// <param name="p">The packet writer.</param>
-    /// <exception cref="InvalidDataException">An optional field follows an omitted field.</exception>
+    /// <exception cref="InvalidDataException">An optional field follows an omitted field, or <see cref="FlashTrailingValues"/> does not hold two values.</exception>
     public void Compose(in PacketWriter p) =>
         FlashWire.Compose(this, in p, write);
 
@@ -86,8 +100,11 @@ public sealed record AccountPreferences(
             (value.ChatSizePreference is null && value.ChatMode is not null) ||
             (value.ChatMode is null && value.ChatBubbleWidth is not null) ||
             (value.ChatBubbleWidth is null && value.ChatScrollSpeed is not null) ||
-            (value.ChatScrollSpeed is null && value.OnlineIndicatorPreference is not null))
+            (value.ChatScrollSpeed is null && value.OnlineIndicatorPreference is not null) ||
+            (value.OnlineIndicatorPreference is null && value.FlashTrailingValues is not null))
             throw new InvalidDataException("Optional account preferences must form a contiguous prefix.");
+        if (value.FlashTrailingValues is { Count: not 2 })
+            throw new InvalidDataException("Flash account preferences carry exactly two trailing integers.");
         p.WriteInt(value.UiVolume);
         p.WriteInt(value.FurniVolume);
         p.WriteInt(value.TraxVolume);
@@ -115,5 +132,10 @@ public sealed record AccountPreferences(
             p.WriteInt(chat_scroll_speed);
         if (value.OnlineIndicatorPreference is { } online_indicator_preference)
             p.WriteInt(online_indicator_preference);
+        if (value.FlashTrailingValues is { } trailing_values)
+        {
+            foreach (int trailing_value in trailing_values)
+                p.WriteInt(trailing_value);
+        }
     }
 }

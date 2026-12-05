@@ -126,7 +126,8 @@ public sealed record HeaderCatalogSnapshot
         IEnumerable<HeaderCatalogEntry> entries,
         IEnumerable<string>? clientBuildIds = null,
         FlashMarketplaceWireLayout flashMarketplaceLayout =
-            FlashMarketplaceWireLayout.Unknown)
+            FlashMarketplaceWireLayout.Unknown,
+        bool flashMarketplaceOfferSource = false)
     {
         Provenance = provenance ?? throw new ArgumentNullException(nameof(provenance));
         ArgumentNullException.ThrowIfNull(entries);
@@ -168,12 +169,14 @@ public sealed record HeaderCatalogSnapshot
         Entries = Array.AsReadOnly(normalized_entries);
         ClientBuildIds = Array.AsReadOnly(normalized_build_ids);
         FlashMarketplaceLayout = flashMarketplaceLayout;
+        FlashMarketplaceOfferSource = flashMarketplaceOfferSource;
     }
 
     public HeaderCatalogProvenance Provenance { get; }
     public ReadOnlyCollection<HeaderCatalogEntry> Entries { get; }
     public ReadOnlyCollection<string> ClientBuildIds { get; }
     public FlashMarketplaceWireLayout FlashMarketplaceLayout { get; }
+    public bool FlashMarketplaceOfferSource { get; }
 }
 
 public enum HeaderCatalogCacheState

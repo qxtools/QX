@@ -25,7 +25,7 @@ internal interface IHeaderCatalogExtractor
 
 internal sealed class HeaderCatalogExtractor : IHeaderCatalogExtractor
 {
-    const string FlashExtractorRevision = "flash-fast-header-v7";
+    const string FlashExtractorRevision = "flash-fast-header-v9";
 
     readonly SignatureDatabase _flash_names;
 
@@ -65,13 +65,16 @@ internal sealed class HeaderCatalogExtractor : IHeaderCatalogExtractor
         cancellation_token.ThrowIfCancellationRequested();
         FlashMarketplaceWireLayout marketplace_layout =
             FlashMarketplaceLayoutDetector.Detect(messages);
+        bool marketplace_offer_source =
+            FlashMarketplaceLayoutDetector.DetectOfferSource(messages);
         return new HeaderCatalogExtractionResult(
             new HeaderCatalogSnapshot(
                 provenance,
                 messages.Incoming.Select(message => FlashEntry(MessageDirection.In, message))
                     .Concat(messages.Outgoing.Select(message => FlashEntry(MessageDirection.Out, message))),
                 messages.BuildIds,
-                marketplace_layout),
+                marketplace_layout,
+                marketplace_offer_source),
             messages.SourceSha256);
     }
 

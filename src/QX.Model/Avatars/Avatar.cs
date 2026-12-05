@@ -189,6 +189,19 @@ public sealed class User : Avatar
     public List<int> GroupPayload { get; set; } = [];
     /// <summary>Gets or sets the badge rank the hotel sends with the user, or -1 when none was sent.</summary>
     public int BadgeRank { get; set; } = -1;
+    /// <summary>Gets or sets the collectible clothing the user wears, or <see langword="null"/> when none was sent.</summary>
+    /// <remarks>The hotel only sends it to the HTML5 client.</remarks>
+    public UserCollectibles? Collectibles { get; set; }
+    /// <summary>
+    /// Gets or sets the string the hotel sends before the collectibles for the HTML5 client, which reads and
+    /// ignores it, or <see langword="null"/> when none was sent.
+    /// </summary>
+    public string? Html5LeadingValue { get; set; }
+    /// <summary>
+    /// Gets or sets the integer the hotel sends after the badge rank for the HTML5 client, which reads and
+    /// ignores it, or <see langword="null"/> when none was sent.
+    /// </summary>
+    public int? Html5TrailingValue { get; set; }
 
     /// <summary>Initializes a new instance of the <see cref="User"/> class.</summary>
     /// <param name="id">The user identifier.</param>
@@ -204,7 +217,15 @@ public sealed class User : Avatar
         FigureExtra = p.ReadString();
         AchievementScore = p.ReadInt();
         IsStaff = p.ReadBool();
+        if (!Html5Wire.Applies(in p))
+        {
+            BadgeRank = p.ReadInt();
+            return;
+        }
+        Html5LeadingValue = p.ReadString();
+        Collectibles = p.Parse<UserCollectibles>();
         BadgeRank = p.ReadInt();
+        Html5TrailingValue = p.ReadInt();
     }
 
     /// <inheritdoc/>
@@ -218,9 +239,59 @@ public sealed class User : Avatar
         p.WriteString(FigureExtra);
         p.WriteInt(AchievementScore);
         p.WriteBool(IsStaff);
+        if (!Html5Wire.Applies(in p))
         {
             p.WriteInt(BadgeRank);
+            return;
         }
+        p.WriteString(Html5LeadingValue ?? "");
+        p.Compose(Collectibles ?? UserCollectibles.None);
+        p.WriteInt(BadgeRank);
+        p.WriteInt(Html5TrailingValue ?? 0);
+    }
+}
+
+/// <summary>Represents a collectible clothing set a user wears.</summary>
+/// <param name="FigureSetId">The identifier of the figure set.</param>
+/// <param name="Serial">The serial number of the copy, or 0 when the set has none.</param>
+/// <param name="EditionSize">The number of copies in the edition.</param>
+public readonly record struct UserCollectible(int FigureSetId, int Serial, int EditionSize) :
+    IParserComposer<UserCollectible>
+{
+    /// <summary>Reads a collectible from a packet as three integers.</summary>
+    /// <param name="p">The packet to read from.</param>
+    public static UserCollectible Parse(in PacketReader p) =>
+        new(p.ReadInt(), p.ReadInt(), p.ReadInt());
+
+    /// <summary>Writes the collectible to a packet as three integers.</summary>
+    /// <param name="p">The packet to write to.</param>
+    public void Compose(in PacketWriter p)
+    {
+        p.WriteInt(FigureSetId);
+        p.WriteInt(Serial);
+        p.WriteInt(EditionSize);
+    }
+}
+
+/// <summary>Represents the collectible clothing a user wears, as the hotel sends it to the HTML5 client.</summary>
+/// <param name="Text">The text the hotel sends with the collectibles.</param>
+/// <param name="Items">The collectible clothing sets.</param>
+public sealed record UserCollectibles(string Text, IReadOnlyList<UserCollectible> Items) :
+    IParserComposer<UserCollectibles>
+{
+    internal static UserCollectibles None { get; } = new("", []);
+
+    /// <summary>Reads the collectibles from a packet.</summary>
+    /// <param name="p">The packet to read from.</param>
+    public static UserCollectibles Parse(in PacketReader p) =>
+        new(p.ReadString(), p.ParseArray<UserCollectible>());
+
+    /// <summary>Writes the collectibles to a packet.</summary>
+    /// <param name="p">The packet to write to.</param>
+    public void Compose(in PacketWriter p)
+    {
+        p.WriteString(Text);
+        p.ComposeArray(Items);
     }
 }
 

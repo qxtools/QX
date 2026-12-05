@@ -27,6 +27,7 @@ public sealed partial class FlashHeaderNameResolver
         foreach (FlashHeaderDefinition definition in map.Outgoing)
             Resolve(definition, incoming: false, overwrite);
         ResolveByUsage(map);
+        ApplyGEarthNames(map);
     }
 
     void Resolve(FlashHeaderDefinition definition, bool incoming, bool overwrite)
@@ -58,15 +59,16 @@ public sealed partial class FlashHeaderNameResolver
             return;
         }
 
-        string? constructor = ConstructorName(instance, incoming);
+        string? constructor = ConstructorName(instance);
         if (constructor != null)
         {
+            constructor = Strip(constructor);
             if (incoming)
             {
                 string? parser_name = PrivateName(ParserOf(instance));
                 if (parser_name != null)
                 {
-                    parser_name = Strip(parser_name);
+                    parser_name = StripParser(parser_name);
                     if (!parser_name.Equals(constructor, StringComparison.OrdinalIgnoreCase))
                         definition.SemanticAliases = [parser_name];
                 }
@@ -81,7 +83,7 @@ public sealed partial class FlashHeaderNameResolver
             string? viaParser = PrivateName(ParserOf(instance));
             if (viaParser != null)
             {
-                definition.Name = Strip(viaParser);
+                definition.Name = StripParser(viaParser);
                 definition.NameSource = NameSource.ParserNamespace;
                 return;
             }
@@ -143,7 +145,7 @@ public sealed partial class FlashHeaderNameResolver
         return null;
     }
 
-    static string? ConstructorName(ASInstance? instance, bool incoming)
+    static string? ConstructorName(ASInstance? instance)
     {
         if (instance is null)
             return null;
@@ -156,18 +158,30 @@ public sealed partial class FlashHeaderNameResolver
         {
             return null;
         }
-        return ConstructorName(name, incoming);
+        return ConstructorName(name);
     }
 
-    static string? ConstructorName(string? name, bool incoming)
+    static string? ConstructorName(string? name)
     {
-        if (string.IsNullOrEmpty(name))
+        if (string.IsNullOrEmpty(name) || IsObfuscated(name) || !name.All(IsNameCharacter))
             return null;
-        string suffix = incoming ? "MessageEvent" : "MessageComposer";
-        if (!name.EndsWith(suffix, StringComparison.Ordinal))
-            return null;
-        string semantic_name = Strip(name);
-        return IsObfuscated(semantic_name) ? null : semantic_name;
+        return IsObfuscated(Strip(name)) ? null : name;
+    }
+
+    static bool IsNameCharacter(char value) => char.IsAsciiLetterOrDigit(value) || value == '_';
+
+    static string? OriginalClass(ASContainer? container)
+    {
+        string? name = container?.QName?.Name;
+        if (!IsObfuscated(name))
+            return name;
+        ASInstance? instance = container switch
+        {
+            ASInstance own => own,
+            ASClass type => type.Instance,
+            _ => null
+        };
+        return PrivateName(instance) ?? ConstructorName(instance);
     }
 
     static string? Tail(string? fqn)
@@ -177,23 +191,40 @@ public sealed partial class FlashHeaderNameResolver
         return m.Success ? m.Value : null;
     }
 
-    public static string Strip(string name)
+    public static string Strip(string name) =>
+        TryStripSuffix(name, StrippedSuffixes, out string stripped) ? stripped : name;
+
+    static string StripParser(string name)
     {
-        string previous;
-        do
+        string[] events;
+        if (TryStripSuffix(name, ["MessageParser"], out string core))
+            events = ["MessageEvent"];
+        else if (TryStripSuffix(name, ["Parser"], out core))
+            events = ["MessageEvent", "Event"];
+        else
+            return Strip(name);
+        return TryStripSuffix(core, events, out string stripped) ? stripped : core;
+    }
+
+    static bool TryStripSuffix(string name, string[] suffixes, out string stripped)
+    {
+        foreach (string suffix in suffixes)
         {
-            previous = name;
-            name = SuffixPattern().Replace(name, "");
+            if (name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal))
+            {
+                stripped = name[..^suffix.Length];
+                return true;
+            }
         }
-        while (name != previous && name.Length > 0);
-        return name.Length == 0 ? previous : name;
+        stripped = name;
+        return false;
     }
 
     static bool IsObfuscated(string? s) => s == null || s.StartsWith("_-") || s.Length < 3;
 
+    static readonly string[] StrippedSuffixes =
+        ["MessageComposer", "MessageEvent", "MessageParser", "Composer", "Event", "Parser"];
+
     [GeneratedRegex(@"[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex TrailingIdentifier();
-
-    [GeneratedRegex(@"(?:Message)?(?:Composer|Event|Parser)$")]
-    private static partial Regex SuffixPattern();
 }

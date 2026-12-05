@@ -97,6 +97,23 @@ public enum MarketplaceSortOrder
 }
 
 /// <summary>
+/// Specifies which offers a marketplace search lists.
+/// </summary>
+/// <remarks>
+/// The Flash catalog fills it from <c>offer_source_dropmenu</c>, whose entries are All, Collectibles and
+/// Furni. Builds without the filter always search every offer.
+/// </remarks>
+public enum MarketplaceOfferSource
+{
+    /// <summary>0: every offer.</summary>
+    All = 0,
+    /// <summary>1: only collectible offers.</summary>
+    Collectibles = 1,
+    /// <summary>2: only regular furniture offers.</summary>
+    Furni = 2
+}
+
+/// <summary>
 /// Specifies the hotel's verdict on whether the local user may list an offer, the <c>resultCode</c> of
 /// the can-make-offer reply.
 /// </summary>

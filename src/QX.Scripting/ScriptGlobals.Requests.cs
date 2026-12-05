@@ -489,6 +489,40 @@ public partial class ScriptGlobals
     int maxPrice,
     MarketplaceSortOrder sort,
     bool combineUniques,
+    int timeoutMs = 10000) =>
+        SearchMarketplace(name, minPrice, maxPrice, sort, combineUniques, MarketplaceOfferSource.All, timeoutMs);
+
+    /// <summary>
+    /// Searches the marketplace for offers currently on sale, choosing whether duplicate unique
+    /// items are grouped and which offers are listed.
+    /// </summary>
+    /// <remarks>
+    /// The first search result that arrives after the request is taken as the answer. The reply is
+    /// not blocked, so the game client also receives it.
+    /// </remarks>
+    /// <param name="name">The free text name filter; empty matches everything.</param>
+    /// <param name="minPrice">The minimum price in credits, or -1 for no lower bound.</param>
+    /// <param name="maxPrice">The maximum price in credits, or -1 for no upper bound.</param>
+    /// <param name="sort">The order of the offers.</param>
+    /// <param name="combineUniques"><see langword="true"/> to group duplicate unique items into one offer; otherwise, <see langword="false"/>.</param>
+    /// <param name="source">Which offers to list: all, only collectibles or only furniture.</param>
+    /// <param name="timeoutMs">The timeout in milliseconds, from 1 to 120000, covering one automatic retry.</param>
+    /// <returns>The first page of up to 100 offers, with the total offer count.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when a price is below -1, <paramref name="sort"/> or <paramref name="source"/> is not a defined value, or <paramref name="timeoutMs"/> is outside 1 to 120000.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="minPrice"/> is greater than <paramref name="maxPrice"/>.</exception>
+    /// <exception cref="NotSupportedException">
+    /// Thrown when <paramref name="combineUniques"/> is <see langword="false"/> and the Flash marketplace uses
+    /// the legacy wire layout, or when <paramref name="source"/> is not <see cref="MarketplaceOfferSource.All"/>
+    /// and the active Flash build has no offer source filter.
+    /// </exception>
+    /// <exception cref="Qx.Game.Messages.RequestTimeoutException">Thrown when no offers arrived in time.</exception>
+    public Task<MarketplaceOfferPage> SearchMarketplace(
+    string name,
+    int minPrice,
+    int maxPrice,
+    MarketplaceSortOrder sort,
+    bool combineUniques,
+    MarketplaceOfferSource source,
     int timeoutMs = 10000)
     {
         return _application.InvokeAsync<MarketplaceSearchRequest, MarketplaceOfferPage>(
@@ -499,7 +533,8 @@ public partial class ScriptGlobals
                 maxPrice,
                 sort,
                 combineUniques,
-                TimeoutMilliseconds: timeoutMs),
+                TimeoutMilliseconds: timeoutMs,
+                OfferSource: source),
             Ct).AsTask();
     }
 

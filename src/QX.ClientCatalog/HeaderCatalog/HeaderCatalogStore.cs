@@ -8,7 +8,7 @@ namespace Qx.ClientCatalog;
 
 public sealed class HeaderCatalogStore
 {
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
     internal const string ClientName = "flash";
     const long MaximumCacheBytes = 64L * 1024 * 1024;
 
@@ -198,6 +198,7 @@ public sealed class HeaderCatalogStore
             "provenance",
             "clientBuildIds",
             "flashMarketplaceLayout",
+            "flashMarketplaceOfferSource",
             "entries");
         if (ReadString(value, "client") != ClientName)
             throw new InvalidDataException("The cached client type is invalid.");
@@ -267,11 +268,18 @@ public sealed class HeaderCatalogStore
                 "modern" => FlashMarketplaceWireLayout.Modern,
                 _ => throw new InvalidDataException("The cached Flash marketplace layout is invalid.")
             };
+        bool flash_marketplace_offer_source = value.GetProperty("flashMarketplaceOfferSource").ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => throw new InvalidDataException("The cached Flash marketplace offer source flag is invalid.")
+        };
         return (key, new HeaderCatalogSnapshot(
             provenance,
             entries,
             client_build_ids,
-            flash_marketplace_layout));
+            flash_marketplace_layout,
+            flash_marketplace_offer_source));
     }
 
     static HeaderCatalogSnapshot Normalize(HeaderCatalogKey key, HeaderCatalogSnapshot value)
@@ -290,7 +298,8 @@ public sealed class HeaderCatalogStore
                     entry.Name,
                     entry.Aliases)),
             value.ClientBuildIds,
-            value.FlashMarketplaceLayout);
+            value.FlashMarketplaceLayout,
+            value.FlashMarketplaceOfferSource);
     }
 
     static byte[] SerializeCatalog(
@@ -329,6 +338,7 @@ public sealed class HeaderCatalogStore
                     FlashMarketplaceWireLayout.Modern => "modern",
                     _ => throw new InvalidDataException("The Flash marketplace layout is invalid.")
                 });
+            writer.WriteBoolean("flashMarketplaceOfferSource", catalog.FlashMarketplaceOfferSource);
             writer.WritePropertyName("entries");
             writer.WriteStartArray();
             foreach (HeaderCatalogEntry entry in catalog.Entries)

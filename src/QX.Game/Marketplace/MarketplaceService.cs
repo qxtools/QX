@@ -258,16 +258,19 @@ internal sealed class MarketplaceService : IGameFeature
         ValidateText(request.SearchQuery, nameof(request.SearchQuery));
         ValidatePriceRange(request.MinimumPrice, request.MaximumPrice);
         ValidateSortOrder(request.SortOrder);
+        ValidateOfferSource(request.OfferSource);
         ValidatePaging(request.Page, request.PageSize);
         ValidateTimeout(request.TimeoutMilliseconds);
         Session session = RequireSession(cancellation_token);
         bool? combine_unique = SearchGrouping(session, request.CombineUniqueOffers);
+        MarketplaceOfferSource? offer_source = SearchSource(request.OfferSource);
         var outgoing = new SearchMarketplaceOffers(
             request.MinimumPrice,
             request.MaximumPrice,
             request.SearchQuery,
             request.SortOrder,
-            combine_unique);
+            combine_unique,
+            offer_source);
         MarketplaceCommitted<MarketplaceOffersSnapshot> result = await RequestCommitted<
             SearchMarketplaceOffers,
             MarketplaceOffers,
@@ -668,6 +671,21 @@ internal sealed class MarketplaceService : IGameFeature
         return category;
     }
 
+    private MarketplaceOfferSource? SearchSource(MarketplaceOfferSource offer_source)
+    {
+        if (FlashLayout() is FlashMarketplaceWireLayout.Modern &&
+            interceptor.Messages.GetWireProfile().FlashMarketplaceOfferSource)
+        {
+            return offer_source;
+        }
+        if (offer_source is not MarketplaceOfferSource.All)
+        {
+            throw new NotSupportedException(
+                "The active Flash marketplace search has no offer source filter and always lists every offer.");
+        }
+        return null;
+    }
+
     private FlashMarketplaceWireLayout FlashLayout() => interceptor.Messages
         .GetWireProfile()
         .RequireFlashMarketplaceLayout();
@@ -963,6 +981,15 @@ internal sealed class MarketplaceService : IGameFeature
             > MarketplaceSortOrder.LeastOffers)
         {
             throw new ArgumentOutOfRangeException(nameof(sort_order));
+        }
+    }
+
+    private static void ValidateOfferSource(MarketplaceOfferSource offer_source)
+    {
+        if (offer_source is < MarketplaceOfferSource.All or
+            > MarketplaceOfferSource.Furni)
+        {
+            throw new ArgumentOutOfRangeException(nameof(offer_source));
         }
     }
 

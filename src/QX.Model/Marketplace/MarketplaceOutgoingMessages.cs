@@ -240,12 +240,17 @@ public sealed record GetMarketplaceItemStats(
 /// <param name="CombineUniqueOffers">
 /// Whether unique offers are grouped, required by the modern Flash layout and <see langword="null"/> on the legacy layout.
 /// </param>
+/// <param name="OfferSource">
+/// Which offers to list, required when the active Flash build sends the offer source filter and
+/// <see langword="null"/> on builds without it.
+/// </param>
 public sealed record SearchMarketplaceOffers(
     int MinimumPrice,
     int MaximumPrice,
     string SearchQuery,
     MarketplaceSortOrder SortOrder,
-    bool? CombineUniqueOffers) : IParserComposer<SearchMarketplaceOffers>
+    bool? CombineUniqueOffers,
+    MarketplaceOfferSource? OfferSource = null) : IParserComposer<SearchMarketplaceOffers>
 {
     /// <summary>Parses the message from a packet.</summary>
     /// <param name="p">The packet reader.</param>
@@ -262,13 +267,18 @@ public sealed record SearchMarketplaceOffers(
             MarketplaceWire.FlashLayout(in p) is FlashMarketplaceWireLayout.Modern
                 ? p.ReadBool()
                 : null;
+        MarketplaceOfferSource? offer_source =
+            combine_unique_offers is not null && MarketplaceWire.FlashOfferSource(in p)
+                ? MarketplaceWire.ReadOfferSource(in p)
+                : null;
         MarketplaceWire.RequireEmpty(in p, nameof(SearchMarketplaceOffers));
         return new SearchMarketplaceOffers(
             minimum_price,
             maximum_price,
             search_query,
             sort_order,
-            combine_unique_offers);
+            combine_unique_offers,
+            offer_source);
     }
 
     /// <summary>Composes the message into a packet.</summary>
@@ -293,10 +303,26 @@ public sealed record SearchMarketplaceOffers(
             throw new InvalidDataException(
                 "Legacy Flash marketplace searches cannot represent the unique-offer grouping flag.");
         }
+        bool offer_source = layout is FlashMarketplaceWireLayout.Modern &&
+            MarketplaceWire.FlashOfferSource(in p);
+        if (offer_source && value.OfferSource is null)
+        {
+            throw new InvalidDataException(
+                "Flash marketplace searches with the offer source filter require an offer source.");
+        }
+        if (!offer_source && value.OfferSource is not null)
+        {
+            throw new InvalidDataException(
+                "The active Flash marketplace search cannot represent an offer source.");
+        }
+        if (value.OfferSource is { } source)
+            MarketplaceWire.RequireOfferSource(source);
 
         WriteSearch(value, in p);
         if (layout is FlashMarketplaceWireLayout.Modern)
             p.WriteBool(value.CombineUniqueOffers!.Value);
+        if (offer_source)
+            MarketplaceWire.WriteOfferSource(in p, value.OfferSource!.Value);
     }
 
     private static void WriteSearch(SearchMarketplaceOffers value, in PacketWriter p)

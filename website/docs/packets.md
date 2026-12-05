@@ -1,7 +1,8 @@
 # Packets
 
 Scripts can send, intercept, block and wait for packets. Messages are named with the Flash client's
-message names, such as `MoveAvatar` or `ObjectUpdate`.
+message names, such as `MoveAvatar` or `ObjectUpdate`. The names G-Earth shows resolve as well, and
+an HTML5 session uses the same names.
 
 ## Send a packet
 

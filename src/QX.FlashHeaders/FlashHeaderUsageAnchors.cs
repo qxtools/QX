@@ -171,9 +171,9 @@ public sealed partial class FlashHeaderNameResolver
     static string? Owner(ASMethodBody body)
     {
         string space = Namespace(body);
-        string? type = body.Method.Container?.QName?.Name;
+        string? type = OriginalClass(body.Method.Container);
         string method = body.Method.Trait?.QName?.Name ?? (body.Method.Container is ASClass ? "cinit" : "ctor");
-        if (IsObfuscatedPath(space) || IsObfuscated(type) || IsObfuscated(method))
+        if (IsObfuscatedPath(space) || type is null || IsObfuscated(method))
             return null;
         return $"{space}.{type}.{method}";
     }

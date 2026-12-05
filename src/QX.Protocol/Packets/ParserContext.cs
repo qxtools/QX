@@ -22,6 +22,15 @@ public enum FlashMarketplaceWireLayout
     Modern
 }
 
+/// <summary>Specifies which client the hotel lays its messages out for.</summary>
+public enum WireClient
+{
+    /// <summary>The Flash client.</summary>
+    Flash,
+    /// <summary>The HTML5 client, for which the hotel adds fields to some messages.</summary>
+    Html5
+}
+
 /// <summary>Thrown when a wire profile is needed before the client catalog has finished loading.</summary>
 /// <param name="area">The protocol area that needs the profile, used in the message.</param>
 public sealed class WireProfilePendingException(string area)
@@ -40,12 +49,29 @@ public sealed class WireProfilePendingException(string area)
 /// <param name="IsAnalyzed">Whether the profile comes from an analysis of the client build.</param>
 /// <param name="FlashGuestRoomResultLayout">The Flash guest room result layout, or <see langword="null"/> when not known.</param>
 /// <param name="FlashMarketplaceLayout">The Flash marketplace layout.</param>
+/// <param name="FlashMarketplaceOfferSource">
+/// Whether the Flash marketplace search sends the offer source filter after the unique-offer grouping flag.
+/// Only builds with the <see cref="FlashMarketplaceWireLayout.Modern"/> layout send it.
+/// </param>
+/// <param name="Client">The client the hotel lays its messages out for.</param>
 public readonly record struct MessageWireProfile(
     bool IsAnalyzed = true,
     GuestRoomResultWireLayout? FlashGuestRoomResultLayout = null,
     FlashMarketplaceWireLayout FlashMarketplaceLayout =
-        FlashMarketplaceWireLayout.Unknown)
+        FlashMarketplaceWireLayout.Unknown,
+    bool FlashMarketplaceOfferSource = false,
+    WireClient Client = WireClient.Flash)
 {
+    /// <summary>Gets the wire profile of the HTML5 client.</summary>
+    /// <remarks>
+    /// The HTML5 client uses the newest Flash layouts, so the marketplace is
+    /// <see cref="FlashMarketplaceWireLayout.Modern"/> with the offer source filter.
+    /// </remarks>
+    public static MessageWireProfile Html5 { get; } = new(
+        FlashMarketplaceLayout: FlashMarketplaceWireLayout.Modern,
+        FlashMarketplaceOfferSource: true,
+        Client: WireClient.Html5);
+
     /// <summary>Gets whether every layout that incoming messages need is known.</summary>
     /// <returns><see langword="true"/> if <see cref="MissingIncomingCapabilities"/> returns an empty list; otherwise, <see langword="false"/>.</returns>
     public bool HasExactIncomingLayout() =>

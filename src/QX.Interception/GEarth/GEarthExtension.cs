@@ -456,8 +456,10 @@ public class GEarthExtension : IInterceptor, IDisposable
         ConnectionStartInfo start,
         CancellationToken cancellation_token)
     {
+        var session = new Session(start.Host, start.Port, start.HotelVersion, start.ClientIdentifier);
+        bool html5 = session.Client is WireClient.Html5;
         Exception? preparation_error = null;
-        if (CatalogReadiness is { } readiness)
+        if (!html5 && CatalogReadiness is { } readiness)
         {
             try
             {
@@ -473,7 +475,8 @@ public class GEarthExtension : IInterceptor, IDisposable
             }
         }
 
-        var session = new Session(start.Host, start.Port, start.HotelVersion, start.ClientIdentifier);
+        if (html5)
+            start.Catalog?.SetWireProfile(MessageWireProfile.Html5);
         SessionCatalogBinding fallback = CreateFallbackBinding(session, start.Catalog);
         SessionCatalogBinding binding;
 
@@ -506,7 +509,10 @@ public class GEarthExtension : IInterceptor, IDisposable
                 : $"QX catalog preparation failed: {preparation_error.Message}";
             if (binding.Provenance.Origin == CatalogOrigin.GEarthHandshake && binding.Catalog is { } catalog)
             {
-                Diag.Warn($"{reason}; using the G-Earth catalog for this session.", "protocol");
+                if (html5)
+                    Diag.Info("Using the G-Earth catalog for this HTML5 session.", "protocol");
+                else
+                    Diag.Warn($"{reason}; using the G-Earth catalog for this session.", "protocol");
                 Diag.Info($"Loaded {catalog.Count} messages from G-Earth", Category);
             }
             else
@@ -516,7 +522,7 @@ public class GEarthExtension : IInterceptor, IDisposable
                     "protocol");
             }
         }
-        Diag.Info($"Session started: {start.ClientType} {start.HotelVersion}", Category);
+        Diag.Info($"Session started: {(html5 ? "HTML5" : start.ClientType)} {start.HotelVersion}", Category);
         Publish(Connected, session, nameof(Connected));
     }
 

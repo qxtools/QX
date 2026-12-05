@@ -83,6 +83,7 @@ internal static class MarketplaceDescriptors
             new("maximum_price", typeof(int), false, -1, "Maximum price, or -1 for no upper bound.", new(Minimum: -1)),
             new("sort_order", typeof(MarketplaceSortOrder), false, MarketplaceSortOrder.HighestPrice, "Hotel marketplace sort order."),
             new("combine_unique_offers", typeof(bool), false, true, "Groups equivalent offers when the active Flash layout supports it."),
+            new("offer_source", typeof(MarketplaceOfferSource), false, MarketplaceOfferSource.All, "Lists all, only collectible or only furniture offers; Flash builds without the filter accept only all."),
             .. PagingParameters(),
             TimeoutParameter()
         ],

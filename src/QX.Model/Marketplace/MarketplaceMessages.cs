@@ -1021,6 +1021,37 @@ internal static class MarketplaceWire
         in PacketWriter p,
         MarketplaceSortOrder sort_order) => p.WriteInt((int)sort_order);
 
+    public static bool FlashOfferSource(in PacketReader p) =>
+        p.Context?.WireProfile.FlashMarketplaceOfferSource ??
+        throw new NotSupportedException(
+            "The Flash marketplace message has no wire-profile context.");
+
+    public static bool FlashOfferSource(in PacketWriter p) =>
+        p.Context?.WireProfile.FlashMarketplaceOfferSource ??
+        throw new NotSupportedException(
+            "The Flash marketplace message has no wire-profile context.");
+
+    public static MarketplaceOfferSource ReadOfferSource(in PacketReader p)
+    {
+        var offer_source = (MarketplaceOfferSource)p.ReadInt();
+        RequireOfferSource(offer_source);
+        return offer_source;
+    }
+
+    public static void RequireOfferSource(MarketplaceOfferSource offer_source)
+    {
+        if (offer_source is < MarketplaceOfferSource.All or
+            > MarketplaceOfferSource.Furni)
+        {
+            throw new InvalidDataException(
+                $"Unsupported marketplace offer source {(int)offer_source}.");
+        }
+    }
+
+    public static void WriteOfferSource(
+        in PacketWriter p,
+        MarketplaceOfferSource offer_source) => p.WriteInt((int)offer_source);
+
     public static MarketplaceOwnOffersCategory ReadOwnOffersCategory(
         in PacketReader p)
     {

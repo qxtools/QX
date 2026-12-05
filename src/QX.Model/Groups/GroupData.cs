@@ -46,8 +46,17 @@ public sealed record GroupData(
     bool HasBoard,
     int? MemberLimit = null) : IParserComposer<GroupData>
 {
+    /// <summary>
+    /// Gets the optional trailing byte the hotel appends after the member limit, which the Flash client does not read,
+    /// or <see langword="null"/> when the packet ends after the member limit.
+    /// </summary>
+    public byte? FlashTrailingValue { get; init; }
+
     /// <summary>Reads group details from a packet.</summary>
-    /// <remarks><see cref="MemberLimit"/> is read only when at least 4 bytes remain after the fixed fields.</remarks>
+    /// <remarks>
+    /// <see cref="MemberLimit"/> is read only when at least 4 bytes remain after the fixed fields, and
+    /// <see cref="FlashTrailingValue"/> only when exactly one byte remains after it.
+    /// </remarks>
     /// <param name="p">The packet to read from.</param>
     /// <exception cref="InvalidDataException">Thrown when bytes remain after the last field.</exception>
     public static GroupData Parse(in PacketReader p) =>
@@ -76,12 +85,17 @@ public sealed record GroupData(
             p.ReadInt(),
             p.ReadBool());
         if (p.Available >= 4)
+        {
             value = value with { MemberLimit = p.ReadInt() };
+            if (p.Available == 1)
+                value = value with { FlashTrailingValue = p.ReadByte() };
+        }
         PeopleWire.RequireEmpty(in p, nameof(GroupData));
         return value;
     }
 
     /// <summary>Writes the group details to a packet, including <see cref="MemberLimit"/> when it has a value.</summary>
+    /// <remarks><see cref="FlashTrailingValue"/> is only written when <see cref="MemberLimit"/> has a value.</remarks>
     /// <param name="p">The packet to write to.</param>
     /// <exception cref="InvalidDataException">Thrown when an identifier does not fit in 32 bits or a string is too long.</exception>
     public void Compose(in PacketWriter p) =>
@@ -98,8 +112,11 @@ public sealed record GroupData(
         p.WriteString(value.BadgeCode);
         p.WriteInt(PeopleWire.RequireFlashId(value.RoomId, nameof(RoomId)));
         ComposeTail(value, in p);
-        if (value.MemberLimit is { } limit)
-            p.WriteInt(limit);
+        if (value.MemberLimit is not { } limit)
+            return;
+        p.WriteInt(limit);
+        if (value.FlashTrailingValue is byte trailing_value)
+            p.WriteByte(trailing_value);
     }
 
     private static void ComposeTail(GroupData value, in PacketWriter p)

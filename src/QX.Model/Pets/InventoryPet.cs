@@ -30,9 +30,17 @@ public readonly record struct PetCustomPart(int LayerId, int PartId, int Palette
     }
 }
 
+/// <summary>Represents the room a pet from the inventory is placed in.</summary>
+/// <param name="Id">The room identifier.</param>
+/// <param name="Name">The room name.</param>
+/// <param name="Description">The room description.</param>
+public sealed record PetRoom(Id Id, string Name, string Description);
+
 /// <summary>Represents a pet in the local user's inventory.</summary>
 public sealed class InventoryPet : IParserComposer<InventoryPet>
 {
+    private const int NoRoom = -1;
+
     private IReadOnlyList<PetCustomPart> _custom_parts = Array.Empty<PetCustomPart>();
 
     /// <summary>Gets or sets the pet identifier.</summary>
@@ -58,6 +66,9 @@ public sealed class InventoryPet : IParserComposer<InventoryPet>
     public int Level { get; set; }
     /// <summary>Gets or sets the pet's rarity tier as sent by the hotel, or -1 when none was read.</summary>
     public int RarityLevel { get; set; } = -1;
+    /// <summary>Gets or sets the room the pet is placed in, or <see langword="null"/> when it is in no room or none was sent.</summary>
+    /// <remarks>The hotel only sends it to the HTML5 client.</remarks>
+    public PetRoom? Room { get; set; }
     /// <summary>Gets the pet's figure string built from its type, palette, color and custom parts.</summary>
     /// <remarks>
     /// The form is <c>type palette color count</c> followed by <c>layer part palette</c> for each custom
@@ -110,6 +121,12 @@ public sealed class InventoryPet : IParserComposer<InventoryPet>
         pet.CustomParts = custom_parts;
         pet.Level = p.ReadInt();
         pet.RarityLevel = p.ReadInt();
+        if (Html5Wire.Applies(in p))
+        {
+            int room_id = p.ReadInt();
+            if (room_id != NoRoom)
+                pet.Room = new PetRoom(room_id, p.ReadString(), p.ReadString());
+        }
         return pet;
     }
 
@@ -133,6 +150,16 @@ public sealed class InventoryPet : IParserComposer<InventoryPet>
             p.Compose(custom_part);
         p.WriteInt(value.Level);
         p.WriteInt(value.RarityLevel);
+        if (!Html5Wire.Applies(in p))
+            return;
+        if (value.Room is not { } room)
+        {
+            p.WriteInt(NoRoom);
+            return;
+        }
+        p.WriteInt(InventoryWire.Int32Id(room.Id));
+        p.WriteString(room.Name);
+        p.WriteString(room.Description);
     }
 
     internal void ValidateFlash(in PacketWriter p)
@@ -140,6 +167,11 @@ public sealed class InventoryPet : IParserComposer<InventoryPet>
         _ = InventoryWire.Int32Id(Id);
         InventoryWire.RequireString(Name, nameof(Name), in p);
         InventoryWire.RequireString(Color, nameof(Color), in p);
+        if (!Html5Wire.Applies(in p) || Room is not { } room)
+            return;
+        _ = InventoryWire.Int32Id(room.Id);
+        InventoryWire.RequireString(room.Name, nameof(Room), in p);
+        InventoryWire.RequireString(room.Description, nameof(Room), in p);
     }
 
     /// <summary>Returns the pet's identifier and name.</summary>

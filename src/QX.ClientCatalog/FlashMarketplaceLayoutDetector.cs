@@ -7,6 +7,7 @@ internal static class FlashMarketplaceLayoutDetector
 {
     static readonly string[] LegacySearch = ["int", "int", "String", "int"];
     static readonly string[] ModernSearch = ["int", "int", "String", "int", "Boolean"];
+    static readonly string[] OfferSourceSearch = ["int", "int", "String", "int", "Boolean", "int"];
     static readonly string[] LegacyStats = ["int", "int"];
     static readonly string[] ModernStats = ["int", "int", "String"];
     static readonly string[] LegacyOwnOffers = [];
@@ -17,7 +18,7 @@ internal static class FlashMarketplaceLayoutDetector
         ArgumentNullException.ThrowIfNull(messages);
         FlashMarketplaceWireLayout[] layouts =
         [
-            Classify(messages, "GetMarketplaceOffers", LegacySearch, ModernSearch),
+            Classify(messages, "GetMarketplaceOffers", LegacySearch, ModernSearch, OfferSourceSearch),
             Classify(messages, "GetMarketplaceItemStats", LegacyStats, ModernStats),
             Classify(messages, "GetMarketplaceOwnOffers", LegacyOwnOffers, ModernOwnOffers)
         ];
@@ -29,25 +30,39 @@ internal static class FlashMarketplaceLayoutDetector
             : FlashMarketplaceWireLayout.Unknown;
     }
 
+    public static bool DetectOfferSource(FlashHeaderMap messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        return Detect(messages) is FlashMarketplaceWireLayout.Modern &&
+            Signature(messages, "GetMarketplaceOffers") is { } search &&
+            search.SequenceEqual(OfferSourceSearch, StringComparer.OrdinalIgnoreCase);
+    }
+
     static FlashMarketplaceWireLayout Classify(
         FlashHeaderMap messages,
         string name,
         IReadOnlyList<string> legacy,
-        IReadOnlyList<string> modern)
+        params IReadOnlyList<string>[] modern)
+    {
+        if (Signature(messages, name) is not { } normalized)
+            return FlashMarketplaceWireLayout.Unknown;
+        if (normalized.SequenceEqual(legacy, StringComparer.OrdinalIgnoreCase))
+            return FlashMarketplaceWireLayout.Legacy;
+        if (modern.Any(candidate => normalized.SequenceEqual(candidate, StringComparer.OrdinalIgnoreCase)))
+            return FlashMarketplaceWireLayout.Modern;
+        return FlashMarketplaceWireLayout.Unknown;
+    }
+
+    static string[]? Signature(FlashHeaderMap messages, string name)
     {
         FlashHeaderDefinition[] matches = messages.Outgoing
             .Where(message => HasName(message, name))
             .ToArray();
         if (matches.Length != 1 || !matches[0].ConstructorSignatureResolved)
-            return FlashMarketplaceWireLayout.Unknown;
-        string[] normalized = matches[0].ConstructorParameterTypes
+            return null;
+        return matches[0].ConstructorParameterTypes
             .Select(LocalType)
             .ToArray();
-        if (normalized.SequenceEqual(legacy, StringComparer.OrdinalIgnoreCase))
-            return FlashMarketplaceWireLayout.Legacy;
-        if (normalized.SequenceEqual(modern, StringComparer.OrdinalIgnoreCase))
-            return FlashMarketplaceWireLayout.Modern;
-        return FlashMarketplaceWireLayout.Unknown;
     }
 
     static bool HasName(FlashHeaderDefinition message, string expected) =>

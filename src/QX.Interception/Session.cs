@@ -1,3 +1,5 @@
+using Qx.Protocol;
+
 namespace Qx.Interception;
 
 /// <summary>Represents one hotel connection reported by the interceptor.</summary>
@@ -7,6 +9,8 @@ namespace Qx.Interception;
 /// </remarks>
 public sealed class Session
 {
+    private const string Html5VersionMarker = "_classic-js-";
+
     /// <summary>Initializes a new instance of the <see cref="Session"/> class.</summary>
     /// <param name="host">The hotel server host.</param>
     /// <param name="port">The hotel server port.</param>
@@ -22,6 +26,9 @@ public sealed class Session
         Port = port;
         HotelVersion = hotelVersion;
         ClientIdentifier = clientIdentifier;
+        Client = hotelVersion.Contains(Html5VersionMarker, StringComparison.Ordinal)
+            ? WireClient.Html5
+            : WireClient.Flash;
     }
 
     /// <summary>Gets the hotel server host.</summary>
@@ -32,6 +39,12 @@ public sealed class Session
     public string HotelVersion { get; }
     /// <summary>Gets the client identifier reported for the connection.</summary>
     public string ClientIdentifier { get; }
+    /// <summary>Gets the client the hotel lays its messages out for.</summary>
+    /// <remarks>
+    /// The interceptor reports the HTML5 client as Flash, so it is recognized by the
+    /// <c>_classic-js-</c> part of <see cref="HotelVersion"/>.
+    /// </remarks>
+    public WireClient Client { get; }
 
     /// <summary>Deconstructs the session into its values.</summary>
     /// <param name="host">The hotel server host.</param>

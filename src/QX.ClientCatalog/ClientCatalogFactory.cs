@@ -57,7 +57,8 @@ public static class ClientCatalogFactory
         if (messages.SourceSha256.Length != 0)
             catalog.SetBuildFingerprint(messages.SourceSha256);
         catalog.SetWireProfile(new MessageWireProfile(
-            FlashMarketplaceLayout: FlashMarketplaceLayoutDetector.Detect(messages)));
+            FlashMarketplaceLayout: FlashMarketplaceLayoutDetector.Detect(messages),
+            FlashMarketplaceOfferSource: FlashMarketplaceLayoutDetector.DetectOfferSource(messages)));
         return catalog;
     }
 
@@ -80,6 +81,7 @@ public static class ClientCatalogFactory
         PreparedHeaderCatalog prepared)
     {
         catalog.SetWireProfile(new MessageWireProfile(
-            FlashMarketplaceLayout: prepared.Catalog.FlashMarketplaceLayout));
+            FlashMarketplaceLayout: prepared.Catalog.FlashMarketplaceLayout,
+            FlashMarketplaceOfferSource: prepared.Catalog.FlashMarketplaceOfferSource));
     }
 }

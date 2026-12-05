@@ -20,7 +20,10 @@ internal static class RoomObjectSnapshot
                 BadgeCode = user.BadgeCode,
                 GroupBadge = user.GroupBadge,
                 GroupPayload = [.. user.GroupPayload],
-                BadgeRank = user.BadgeRank
+                BadgeRank = user.BadgeRank,
+                Collectibles = user.Collectibles,
+                Html5LeadingValue = user.Html5LeadingValue,
+                Html5TrailingValue = user.Html5TrailingValue
             },
             Pet pet => new Pet(pet.Id, pet.Index)
             {

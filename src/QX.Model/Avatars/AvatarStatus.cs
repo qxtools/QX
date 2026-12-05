@@ -43,6 +43,11 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
     /// </remarks>
     public int TargetId { get; set; }
     /// <summary>
+    /// Gets or sets the integer the hotel sends after the status string for the HTML5 client, which reads and
+    /// ignores it, or <see langword="null"/> when none was sent.
+    /// </summary>
+    public int? Html5TrailingValue { get; set; }
+    /// <summary>
     /// Gets or sets the status identifier, which is <see cref="TargetId"/> when it is not 0 and
     /// <see cref="JumpingPower"/> otherwise.
     /// </summary>
@@ -152,6 +157,8 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
         Direction = p.ReadInt();
         JumpingPower = p.ReadInt();
         ParseStatus(p.ReadString());
+        if (Html5Wire.Applies(in p))
+            Html5TrailingValue = p.ReadInt();
     }
 
     /// <summary>Reads a status entry from a packet.</summary>
@@ -170,6 +177,8 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
         p.WriteInt(Direction);
         p.WriteInt(JumpingPower);
         p.WriteString(CompileStatus());
+        if (Html5Wire.Applies(in p))
+            p.WriteInt(Html5TrailingValue ?? 0);
     }
 
     private void ParseStatus(string status)
@@ -210,7 +219,8 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
             HeadDirection = HeadDirection,
             Direction = Direction,
             JumpingPower = JumpingPower,
-            TargetId = TargetId
+            TargetId = TargetId,
+            Html5TrailingValue = Html5TrailingValue
         };
         foreach ((string key, string[] args) in _fragments)
             snapshot._fragments[key] = [.. args];

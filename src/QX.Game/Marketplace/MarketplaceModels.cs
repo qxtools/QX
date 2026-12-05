@@ -75,6 +75,10 @@ public sealed record MarketplaceItemStatsRequest(
 /// <param name="Page">The zero-based page index. Must not be negative.</param>
 /// <param name="PageSize">The maximum number of offers in the page, from 1 to 250.</param>
 /// <param name="TimeoutMilliseconds">The maximum time to wait for the hotel response in milliseconds, from 1 to 120000.</param>
+/// <param name="OfferSource">
+/// Which offers to list. Must be <see cref="MarketplaceOfferSource.All"/> on Flash builds without the offer
+/// source filter, which always list every offer.
+/// </param>
 public sealed record MarketplaceSearchRequest(
     string SearchQuery = "",
     int MinimumPrice = -1,
@@ -83,7 +87,8 @@ public sealed record MarketplaceSearchRequest(
     bool CombineUniqueOffers = true,
     int Page = 0,
     int PageSize = 100,
-    int TimeoutMilliseconds = 10000);
+    int TimeoutMilliseconds = 10000,
+    MarketplaceOfferSource OfferSource = MarketplaceOfferSource.All);
 
 /// <summary>
 /// Represents a request to load the local user's own marketplace offers from the hotel.

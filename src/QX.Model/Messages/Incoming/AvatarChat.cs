@@ -56,6 +56,12 @@ public sealed record AvatarChat(
         init => WhisperId = value;
     }
 
+    /// <summary>
+    /// Gets the integer the hotel sends after the location for the HTML5 client, which reads and ignores it,
+    /// or <see langword="null"/> when the packet ends after the location.
+    /// </summary>
+    public int? Html5TrailingValue { get; init; }
+
     /// <summary>Parses the message from a packet.</summary>
     /// <param name="p">The packet reader.</param>
     public static AvatarChat Parse(in PacketReader p) =>
@@ -78,13 +84,20 @@ public sealed record AvatarChat(
         int? bubble_width = p.Available >= 4 ? p.ReadInt() : null;
         bool? hide_username = p.Available >= 1 ? p.ReadBool() : null;
         Point? location = p.Available >= 8 ? Point.Parse(in p) : null;
+        int? trailing_value = location is not null && Html5Wire.Applies(in p) && p.Available >= 4 ? p.ReadInt() : null;
         return new AvatarChat(index, message, gesture, bubble_style, links, tracking_id, ChatType.Talk, chat_id, bubble_width,
-            hide_username, location);
+            hide_username, location)
+        {
+            Html5TrailingValue = trailing_value
+        };
     }
 
     /// <summary>Composes the message into a packet.</summary>
     /// <param name="p">The packet writer.</param>
-    /// <remarks>Each optional trailing field is only written when the one before it has a value.</remarks>
+    /// <remarks>
+    /// Each optional trailing field is only written when the one before it has a value, and
+    /// <see cref="Html5TrailingValue"/> only in an HTML5 session.
+    /// </remarks>
     public void Compose(in PacketWriter p) =>
         FlashWire.Compose(this, in p, ComposeFlash);
 
@@ -114,7 +127,11 @@ public sealed record AvatarChat(
                 {
                     p.WriteBool(value.HideUsername.Value);
                     if (value.Location is { } location)
+                    {
                         location.Compose(in p);
+                        if (Html5Wire.Applies(in p) && value.Html5TrailingValue is int trailing_value)
+                            p.WriteInt(trailing_value);
+                    }
                 }
             }
         }
