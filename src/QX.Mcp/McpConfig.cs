@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text;
 
 namespace Qx.Mcp;
@@ -15,9 +16,6 @@ public sealed record McpConfig
 
     private const int MinimumTokenLength = 32;
     private const string ConfigFileName = "mcp.json";
-
-    private static readonly JsonSerializerOptions FileOptions =
-        new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     /// <summary>The shared secret presented as <c>X-MCP-Token</c>, <c>Authorization: Bearer</c> or <c>?token=</c>.</summary>
     public required string Token { get; init; }
@@ -122,9 +120,9 @@ public sealed record McpConfig
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var reader = new StreamReader(stream);
-            StoredConfig? stored = JsonSerializer.Deserialize<StoredConfig>(
+            StoredConfig? stored = JsonSerializer.Deserialize(
                 reader.ReadToEnd(),
-                FileOptions);
+                McpConfigJson.Default.StoredConfig);
             if (stored is null)
                 return null;
 
@@ -161,7 +159,7 @@ public sealed record McpConfig
                 temporary,
                 JsonSerializer.Serialize(
                     new StoredConfig(Token, RequireAuth, AllowExecute, AllowFileWrite, AllowEditor, ToolFilter),
-                    FileOptions));
+                    McpConfigJson.Default.StoredConfig));
             RestrictToOwner(temporary);
             File.Move(temporary, path, overwrite: true);
         }
@@ -199,7 +197,7 @@ public sealed record McpConfig
         }
     }
 
-    private sealed record StoredConfig(
+    internal sealed record StoredConfig(
         string? Token,
         bool? RequireAuth,
         bool? AllowExecute,
@@ -207,3 +205,10 @@ public sealed record McpConfig
         bool? AllowEditor,
         IReadOnlyList<string>? ToolFilter);
 }
+
+[JsonSourceGenerationOptions(
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    PropertyNameCaseInsensitive = true,
+    WriteIndented = true)]
+[JsonSerializable(typeof(McpConfig.StoredConfig))]
+internal partial class McpConfigJson : JsonSerializerContext;

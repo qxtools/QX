@@ -21,14 +21,29 @@ public sealed class Session
         int port,
         string hotelVersion,
         string clientIdentifier)
+        : this(
+            host,
+            port,
+            hotelVersion,
+            clientIdentifier,
+            hotelVersion.Contains(Html5VersionMarker, StringComparison.Ordinal)
+                ? WireClient.Html5
+                : WireClient.Flash)
+    {
+    }
+
+    public Session(
+        string host,
+        int port,
+        string hotelVersion,
+        string clientIdentifier,
+        WireClient client)
     {
         Host = host;
         Port = port;
         HotelVersion = hotelVersion;
         ClientIdentifier = clientIdentifier;
-        Client = hotelVersion.Contains(Html5VersionMarker, StringComparison.Ordinal)
-            ? WireClient.Html5
-            : WireClient.Flash;
+        Client = client;
     }
 
     /// <summary>Gets the hotel server host.</summary>

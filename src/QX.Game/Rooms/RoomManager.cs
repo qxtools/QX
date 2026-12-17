@@ -107,7 +107,7 @@ public sealed class RoomManager : GameStateManager
     private bool _room_ready_received;
     private RoomKick? _pending_kick;
     private CancellationTokenSource _session_end = new();
-    private TaskCompletionSource _next_change = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private TaskCompletionSource? _next_change;
 
     /// <summary>Gets whether the user has entered the current room.</summary>
     /// <remarks>Set when the server confirms the entry, before the room has finished loading.</remarks>
@@ -145,12 +145,33 @@ public sealed class RoomManager : GameStateManager
     /// Every message the manager handles counts as a change, even one that leaves the state as it
     /// was. Reading the property again after the task completes returns the task for the change after that.
     /// </remarks>
-    public Task NextChange => Volatile.Read(ref _next_change).Task;
+    public Task NextChange
+    {
+        get
+        {
+            TaskCompletionSource? current = Volatile.Read(ref _next_change);
+            if (current is not null)
+                return current.Task;
+            var created = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource? raced = Interlocked.CompareExchange(ref _next_change, created, null);
+            return (raced ?? created).Task;
+        }
+    }
 
-    /// <summary>Gets the user's own avatar, or <see langword="null"/> while it is not in the room.</summary>
-    public Avatar? Self => OwnUserId?.Invoke() is { } id
-        ? _avatars.Values.FirstOrDefault(avatar => avatar is User && avatar.Id == id)
-        : null;
+    public Avatar? Self
+    {
+        get
+        {
+            if (OwnUserId?.Invoke() is not { } id)
+                return null;
+            foreach (KeyValuePair<int, Avatar> pair in _avatars)
+            {
+                if (pair.Value is User && pair.Value.Id == id)
+                    return pair.Value;
+            }
+            return null;
+        }
+    }
     /// <summary>Gets the id of the current room, or 0 when there is no room session.</summary>
     public long RoomId { get; private set; }
     /// <summary>Gets the state of the user's attempt to enter a room.</summary>
@@ -325,6 +346,9 @@ public sealed class RoomManager : GameStateManager
     /// The collection is a copy, but the items in it are the instances the manager keeps updating.
     /// An item's <see cref="Qx.Model.Furni.IsRemoved"/> becomes <see langword="true"/> once it leaves the room or is replaced.
     /// </remarks>
+    public int FloorItemCount => _floorItems.Count;
+    public int WallItemCount => _wallItems.Count;
+    public int AvatarCount => _avatars.Count;
     public IReadOnlyCollection<FloorItem> FloorItems => _floorItems.Values.ToArray();
     /// <summary>Gets the wall items in the current room.</summary>
     /// <remarks>
@@ -688,11 +712,9 @@ public sealed class RoomManager : GameStateManager
             }
         }
 
-        if (completed)
+        if (completed && Volatile.Read(ref _next_change) is not null)
         {
-            Interlocked.Exchange(
-                ref _next_change,
-                new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
+            Interlocked.Exchange(ref _next_change, null)?.TrySetResult();
         }
 
         if (mutation_failure is not null && publication_failure is not null)
@@ -811,6 +833,8 @@ public sealed class RoomManager : GameStateManager
 
     private static T EventSnapshot<T>(T value)
     {
+        if (typeof(T).IsValueType || value is null)
+            return value;
         object? snapshot = value switch
         {
             Avatar avatar => RoomObjectSnapshot.Copy(avatar),
@@ -1060,7 +1084,17 @@ public sealed class RoomManager : GameStateManager
         Generation++;
         CancellationTokenSource ended = _session_end;
         _session_end = new CancellationTokenSource();
-        Publish(ended.Cancel);
+        Publish(() =>
+        {
+            try
+            {
+                ended.Cancel();
+            }
+            finally
+            {
+                ended.Dispose();
+            }
+        });
     }
 
     private bool IsSelf(Avatar avatar) =>
@@ -1171,9 +1205,17 @@ public sealed class RoomManager : GameStateManager
 
     private void DropVariableFx(bool is_user, long entity_id)
     {
-        foreach (VariableFxValue removed in _variable_fx_values.Values
-            .Where(value => value.IsUser == is_user && value.EntityId == entity_id)
-            .ToArray())
+        if (_variable_fx_values.Count == 0)
+            return;
+        List<VariableFxValue>? to_remove = null;
+        foreach (VariableFxValue value in _variable_fx_values.Values)
+        {
+            if (value.IsUser == is_user && value.EntityId == entity_id)
+                (to_remove ??= []).Add(value);
+        }
+        if (to_remove is null)
+            return;
+        foreach (VariableFxValue removed in to_remove)
         {
             _variable_fx_values.Remove(removed.Slot);
             Publish(VariableFxRemoved, BindVariableFx(removed));
@@ -1332,11 +1374,25 @@ public sealed class RoomManager : GameStateManager
     /// <summary>Gets the first avatar with the specified id, or <see langword="null"/> when there is none.</summary>
     /// <remarks>Users, pets and bots are all searched, so the match can be of any kind. Use <see cref="AvatarByIndex"/> to read one specific avatar.</remarks>
     /// <param name="id">The id of the avatar.</param>
-    public Avatar? AvatarById(Id id) => _avatars.Values.FirstOrDefault(a => a.Id == id);
-    /// <summary>Gets the user with the specified name, ignoring case, or <see langword="null"/> when there is none.</summary>
-    /// <param name="name">The name of the user.</param>
-    public User? UserByName(string name) =>
-        _avatars.Values.OfType<User>().FirstOrDefault(u => string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase));
+    public Avatar? AvatarById(Id id)
+    {
+        foreach (KeyValuePair<int, Avatar> pair in _avatars)
+        {
+            if (pair.Value.Id == id)
+                return pair.Value;
+        }
+        return null;
+    }
+
+    public User? UserByName(string name)
+    {
+        foreach (KeyValuePair<int, Avatar> pair in _avatars)
+        {
+            if (pair.Value is User u && string.Equals(u.Name, name, StringComparison.OrdinalIgnoreCase))
+                return u;
+        }
+        return null;
+    }
 
     /// <inheritdoc/>
     protected override void OnAttach()

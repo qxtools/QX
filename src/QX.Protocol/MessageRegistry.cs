@@ -5,30 +5,27 @@ namespace Qx.Protocol;
 /// <summary>Represents the registry of declared messages, looked up by key or by Flash name.</summary>
 public sealed class MessageRegistry
 {
-    private readonly IReadOnlyDictionary<MessageKey, MessageDescriptor> _by_key;
-    private readonly IReadOnlyDictionary<(MessageDirection Direction, string Name), MessageDescriptor> _by_name;
+    private readonly Dictionary<MessageKey, MessageDescriptor> _by_key;
+    private readonly Dictionary<(MessageDirection Direction, string Name), MessageDescriptor> _by_name;
+    private Dictionary<MessageKey, MessageDescriptor>? _legacy_by_key;
 
-    /// <summary>Initializes a new instance of the <see cref="MessageRegistry"/> class.</summary>
-    /// <param name="descriptors">The message descriptors, kept in the given order.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="descriptors"/> or one of its items is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidDataException">Thrown when a key is declared twice or a name in one direction belongs to two descriptors, ignoring case.</exception>
     public MessageRegistry(IEnumerable<MessageDescriptor> descriptors)
     {
         ArgumentNullException.ThrowIfNull(descriptors);
 
-        var ordered = descriptors.ToArray();
-        var by_key = new Dictionary<MessageKey, MessageDescriptor>();
-        var by_name = new Dictionary<(MessageDirection, string), MessageDescriptor>();
+        MessageDescriptor[] ordered = descriptors as MessageDescriptor[] ?? descriptors.ToArray();
+        var by_key = new Dictionary<MessageKey, MessageDescriptor>(600);
+        var by_name = new Dictionary<(MessageDirection, string), MessageDescriptor>(ordered.Length + 64, DirectionNameComparer.Instance);
 
         foreach (MessageDescriptor descriptor in ordered)
         {
             ArgumentNullException.ThrowIfNull(descriptor);
-            if (!by_key.TryAdd(descriptor.Key, descriptor))
+            if (descriptor.HasExplicitKey && !by_key.TryAdd(descriptor.Key, descriptor))
                 throw new InvalidDataException($"Message key '{descriptor.Key}' is declared more than once.");
 
             foreach (string name in descriptor.Names)
             {
-                var lookup = (descriptor.Direction, Normalize(name));
+                var lookup = (descriptor.Direction, name);
                 if (by_name.TryGetValue(lookup, out MessageDescriptor? existing))
                 {
                     throw new InvalidDataException(
@@ -39,31 +36,25 @@ public sealed class MessageRegistry
         }
 
         Descriptors = Array.AsReadOnly(ordered);
-        _by_key = new ReadOnlyDictionary<MessageKey, MessageDescriptor>(by_key);
-        _by_name = new ReadOnlyDictionary<(MessageDirection, string), MessageDescriptor>(by_name);
+        _by_key = by_key;
+        _by_name = by_name;
     }
 
-    /// <summary>Gets the message descriptors in declaration order.</summary>
     public IReadOnlyList<MessageDescriptor> Descriptors { get; }
 
-    /// <summary>Gets the number of message descriptors.</summary>
     public int Count => Descriptors.Count;
 
-    /// <summary>Gets the number of Flash names across all descriptors.</summary>
     public int NameCount => _by_name.Count;
 
-    /// <summary>Tries to get the descriptor of a message key.</summary>
-    /// <param name="key">The message key.</param>
-    /// <param name="descriptor">The descriptor, or <see langword="null"/> when the key is not declared.</param>
-    /// <returns><see langword="true"/> if the key is declared; otherwise, <see langword="false"/>.</returns>
-    public bool TryGet(MessageKey key, out MessageDescriptor descriptor) =>
-        _by_key.TryGetValue(key, out descriptor!);
+    public bool TryGet(MessageKey key, out MessageDescriptor descriptor)
+    {
+        if (_by_key.TryGetValue(key, out descriptor!))
+            return true;
+        if (key.Value.StartsWith("legacy.", StringComparison.Ordinal))
+            return GetLegacyIndex().TryGetValue(key, out descriptor!);
+        return false;
+    }
 
-    /// <summary>Tries to get the descriptor that declares a Flash message name.</summary>
-    /// <param name="direction">The direction of the message.</param>
-    /// <param name="name">The message name, matched without regard to case.</param>
-    /// <param name="descriptor">The descriptor, or <see langword="null"/> when none is found.</param>
-    /// <returns><see langword="true"/> if a descriptor was found; otherwise, <see langword="false"/>.</returns>
     public bool TryGet(
         MessageDirection direction,
         string name,
@@ -75,8 +66,31 @@ public sealed class MessageRegistry
             return false;
         }
 
-        return _by_name.TryGetValue((direction, Normalize(name)), out descriptor!);
+        return _by_name.TryGetValue((direction, name), out descriptor!);
     }
 
-    private static string Normalize(string name) => name.ToUpperInvariant();
+    private Dictionary<MessageKey, MessageDescriptor> GetLegacyIndex()
+    {
+        Dictionary<MessageKey, MessageDescriptor>? existing = Volatile.Read(ref _legacy_by_key);
+        if (existing is not null)
+            return existing;
+        var built = new Dictionary<MessageKey, MessageDescriptor>();
+        foreach (MessageDescriptor descriptor in Descriptors)
+        {
+            if (!descriptor.HasExplicitKey)
+                built.TryAdd(descriptor.Key, descriptor);
+        }
+        return Interlocked.CompareExchange(ref _legacy_by_key, built, null) ?? built;
+    }
+}
+
+internal sealed class DirectionNameComparer : IEqualityComparer<(MessageDirection Direction, string Name)>
+{
+    public static readonly DirectionNameComparer Instance = new();
+
+    public bool Equals((MessageDirection Direction, string Name) x, (MessageDirection Direction, string Name) y) =>
+        x.Direction == y.Direction && string.Equals(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
+
+    public int GetHashCode((MessageDirection Direction, string Name) obj) =>
+        HashCode.Combine(obj.Direction, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Name));
 }

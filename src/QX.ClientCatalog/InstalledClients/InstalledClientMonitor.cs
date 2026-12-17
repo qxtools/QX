@@ -71,8 +71,11 @@ public sealed class InstalledClientMonitor : IAsyncDisposable
         try
         {
             await ReconcileRecoveringAsync(stop.Token).ConfigureAwait(false);
-            await Task.Delay(InitialDelay(), stop.Token).ConfigureAwait(false);
-            await ReconcileRecoveringAsync(stop.Token).ConfigureAwait(false);
+            if (NeedsInitialRecheck())
+            {
+                await Task.Delay(InitialDelay(), stop.Token).ConfigureAwait(false);
+                await ReconcileRecoveringAsync(stop.Token).ConfigureAwait(false);
+            }
             lock (_state_gate)
             {
                 if (_disposed || !ReferenceEquals(_stop, stop))
@@ -84,6 +87,16 @@ public sealed class InstalledClientMonitor : IAsyncDisposable
         {
             StopAfterFailedStart(stop);
             throw;
+        }
+    }
+
+    bool NeedsInitialRecheck()
+    {
+        lock (_state_gate)
+        {
+            if (_published is not null)
+                return false;
+            return _observations.Count > 0;
         }
     }
 
@@ -159,7 +172,10 @@ public sealed class InstalledClientMonitor : IAsyncDisposable
                 if (!_observations.TryGetValue(key, out StableObservation? observation) ||
                     !string.Equals(observation.Fingerprint, fingerprint, StringComparison.Ordinal))
                 {
-                    observation = new StableObservation(fingerprint, now, 1);
+                    bool settled = now - candidate.LastModified >= _options.QuietPeriod;
+                    observation = settled
+                        ? new StableObservation(fingerprint, candidate.LastModified, 2)
+                        : new StableObservation(fingerprint, now, 1);
                     _observations[key] = observation;
                 }
                 else

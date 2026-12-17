@@ -733,8 +733,7 @@ public sealed class RequestBroker : GameStateManager
             TResponse response;
             try
             {
-                using IPacket packet = intercept.Packet.Copy();
-                PacketReader reader = packet.Reader();
+                PacketReader reader = intercept.Packet.Reader();
                 response = response_contract is null
                     ? reader.Parse<TResponse>()
                     : response_contract.Parse(in reader);

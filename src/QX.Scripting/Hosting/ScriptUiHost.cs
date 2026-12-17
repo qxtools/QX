@@ -253,9 +253,13 @@ public sealed class ScriptUiHost
 
     public Task FinishChanges()
     {
+        Volatile.Write(ref _confirm, null);
+        Volatile.Write(ref _prompt, null);
         lock (_handler_sync)
         {
             _closed = true;
+            _clicks.Clear();
+            _changes.Clear();
             return _changing;
         }
     }

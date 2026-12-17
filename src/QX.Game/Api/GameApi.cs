@@ -92,9 +92,13 @@ public interface IGameApi
 /// </remarks>
 public sealed class GameApi : IGameApi, IDisposable
 {
-    private readonly IReadOnlyList<IGameFeature> features;
-    private readonly ApiCatalog catalog;
+    private readonly IInterceptor _interceptor;
+    private readonly GameState _game;
+    private readonly TimeProvider _clock;
     private readonly GameMessageSender message_dispatcher;
+    private readonly object _init_gate = new();
+    private IReadOnlyList<IGameFeature>? _features;
+    private ApiCatalog? _catalog;
     private int disposed;
 
     /// <summary>Initializes a new instance of the <see cref="GameApi"/> class and creates every application feature.</summary>
@@ -115,13 +119,33 @@ public sealed class GameApi : IGameApi, IDisposable
         ArgumentNullException.ThrowIfNull(contracts);
         if (!ReferenceEquals(interceptor.Messages.Registry, contracts.Registry))
             throw new ArgumentException("The application runtime requires the interceptor's contract registry.", nameof(contracts));
-        TimeProvider clock = timeProvider ?? TimeProvider.System;
+        _interceptor = interceptor;
+        _game = game;
+        _clock = timeProvider ?? TimeProvider.System;
         Availability = new ApiReadiness(interceptor, game, contracts);
         message_dispatcher = new GameMessageSender();
+    }
 
-        var created_features = new List<IGameFeature>();
-        try
+    public void EnsureInitialized() => ResolveCatalog();
+
+    private ApiCatalog ResolveCatalog()
+    {
+        ApiCatalog? existing = Volatile.Read(ref _catalog);
+        if (existing is not null)
+            return existing;
+
+        lock (_init_gate)
         {
+            if (_catalog is not null)
+                return _catalog;
+            ThrowIfDisposed();
+
+            IInterceptor interceptor = _interceptor;
+            GameState game = _game;
+            TimeProvider clock = _clock;
+            var created_features = new List<IGameFeature>(36);
+            try
+            {
             created_features.Add(new WiredBuildService(this, game, interceptor, clock, ReportObserverError));
             created_features.Add(new SimulationService(game, this));
             message_dispatcher.Attach(interceptor);
@@ -341,15 +365,18 @@ public sealed class GameApi : IGameApi, IDisposable
                     message_dispatcher,
                     clock,
                     ReportObserverError));
-            features = Array.AsReadOnly(created_features.ToArray());
-            catalog = new ApiCatalog(
-                features.SelectMany(feature => feature.Bindings));
-        }
-        catch
-        {
-            dispose_features(created_features);
-            message_dispatcher.Close();
-            throw;
+                _features = Array.AsReadOnly(created_features.ToArray());
+                ApiCatalog built = new ApiCatalog(
+                    _features.SelectMany(feature => feature.Bindings));
+                Volatile.Write(ref _catalog, built);
+                return built;
+            }
+            catch
+            {
+                dispose_features(created_features);
+                message_dispatcher.Close();
+                throw;
+            }
         }
     }
 
@@ -361,7 +388,7 @@ public sealed class GameApi : IGameApi, IDisposable
         get
         {
             ThrowIfDisposed();
-            return catalog.Descriptors;
+            return ResolveCatalog().Descriptors;
         }
     }
     /// <summary>Occurs when an event receiver throws an exception.</summary>
@@ -375,7 +402,7 @@ public sealed class GameApi : IGameApi, IDisposable
     public ApiMemberInfo Describe(string id)
     {
         ThrowIfDisposed();
-        ApiDescriptor descriptor = catalog.Describe(id);
+        ApiDescriptor descriptor = ResolveCatalog().Describe(id);
         return new ApiMemberInfo(descriptor, Availability.Read(descriptor));
     }
 
@@ -443,7 +470,8 @@ public sealed class GameApi : IGameApi, IDisposable
     {
         ArgumentNullException.ThrowIfNull(receiver);
         ThrowIfDisposed();
-        ApiDescriptor descriptor = catalog.Describe(id);
+        ApiCatalog resolved = ResolveCatalog();
+        ApiDescriptor descriptor = resolved.Describe(id);
         if (descriptor.Kind is not ApiMemberKind.Event)
             throw new InvalidOperationException($"Application member '{id}' is not an event.");
         if (!typeof(TEvent).IsAssignableFrom(descriptor.ResultType))
@@ -452,7 +480,7 @@ public sealed class GameApi : IGameApi, IDisposable
                 $"Application member '{id}' publishes '{descriptor.ResultType}', not '{typeof(TEvent)}'.",
                 nameof(id));
         }
-        return catalog.Subscribe(id, value => receiver((TEvent)value!));
+        return resolved.Subscribe(id, value => receiver((TEvent)value!));
     }
 
     /// <inheritdoc/>
@@ -464,7 +492,7 @@ public sealed class GameApi : IGameApi, IDisposable
     public IDisposable Subscribe(string id, Action<object?> receiver)
     {
         ThrowIfDisposed();
-        return catalog.Subscribe(id, receiver);
+        return ResolveCatalog().Subscribe(id, receiver);
     }
 
     /// <summary>Disposes every application feature in reverse creation order.</summary>
@@ -474,7 +502,10 @@ public sealed class GameApi : IGameApi, IDisposable
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0)
             return;
-        Exception[] errors = dispose_features(features);
+        IReadOnlyList<IGameFeature>? to_dispose;
+        lock (_init_gate)
+            to_dispose = _features;
+        Exception[] errors = to_dispose is not null ? dispose_features(to_dispose) : [];
         try
         {
             message_dispatcher.Close();
@@ -494,7 +525,7 @@ public sealed class GameApi : IGameApi, IDisposable
     private ApiDescriptor invokable_descriptor(string id)
     {
         ThrowIfDisposed();
-        ApiDescriptor descriptor = catalog.Describe(id);
+        ApiDescriptor descriptor = ResolveCatalog().Describe(id);
         if (descriptor.Kind is ApiMemberKind.Event)
             throw new InvalidOperationException($"Application member '{id}' is an event.");
         return descriptor;
@@ -508,7 +539,7 @@ public sealed class GameApi : IGameApi, IDisposable
         ApiAvailability availability = Availability.Read(descriptor);
         if (!availability.Available)
             throw new GameNotReadyException(descriptor.Id, availability);
-        return catalog.InvokeAsync(descriptor.Id, request, cancellation_token);
+        return ResolveCatalog().InvokeAsync(descriptor.Id, request, cancellation_token);
     }
 
     private async ValueTask<TResult> invoke_typed<TResult>(

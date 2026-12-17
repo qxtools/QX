@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Buffers.Binary;
+using System.Buffers.Text;
 using System.Net.Sockets;
 using System.Threading.Channels;
 using Qx.Diagnostics;
@@ -287,7 +289,7 @@ public class GEarthExtension : IInterceptor, IDisposable
         CancellationToken cancellationToken)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var frames = Channel.CreateBounded<(short Header, ReadOnlyMemory<byte> Body)>(new BoundedChannelOptions(PendingFrameLimit)
+        var frames = Channel.CreateBounded<(short Header, byte[] Buffer, int Length)>(new BoundedChannelOptions(PendingFrameLimit)
         {
             SingleReader = true,
             SingleWriter = true,
@@ -299,25 +301,39 @@ public class GEarthExtension : IInterceptor, IDisposable
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                if (!await ReadExactAsync(stream, lengthBuffer, cancellationToken).ConfigureAwait(false))
+                if (!await ReadExactAsync(stream, lengthBuffer, 4, cancellationToken).ConfigureAwait(false))
                     break;
 
                 int length = BinaryPrimitives.ReadInt32BigEndian(lengthBuffer);
                 if (length is < 2 or > MaxControlFrameLength)
                     throw new InvalidDataException("The G-Earth control frame length is invalid.");
 
-                byte[] frame = new byte[length];
-                if (!await ReadExactAsync(stream, frame, cancellationToken).ConfigureAwait(false))
-                    break;
+                byte[] frame = ArrayPool<byte>.Shared.Rent(length);
+                bool handedOff = false;
+                try
+                {
+                    if (!await ReadExactAsync(stream, frame, length, cancellationToken).ConfigureAwait(false))
+                        break;
 
-                short header = BinaryPrimitives.ReadInt16BigEndian(frame);
-                if (!IsGEarthControlHeader(header))
-                    throw new InvalidDataException("The endpoint did not send a G-Earth control frame.");
-                validated.TrySetResult();
-                if (header is GControl.Outgoing.OnDoubleClick or GControl.Outgoing.InfoRequest)
-                    await ReadFrameAsync(header, frame.AsMemory(2), cancellationToken).ConfigureAwait(false);
-                else
-                    await frames.Writer.WriteAsync((header, frame.AsMemory(2)), cancellationToken).ConfigureAwait(false);
+                    short header = BinaryPrimitives.ReadInt16BigEndian(frame);
+                    if (!IsGEarthControlHeader(header))
+                        throw new InvalidDataException("The endpoint did not send a G-Earth control frame.");
+                    validated.TrySetResult();
+                    if (header is GControl.Outgoing.OnDoubleClick or GControl.Outgoing.InfoRequest)
+                    {
+                        await ReadFrameAsync(header, frame.AsMemory(2, length - 2), cancellationToken).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        await frames.Writer.WriteAsync((header, frame, length), cancellationToken).ConfigureAwait(false);
+                        handedOff = true;
+                    }
+                }
+                finally
+                {
+                    if (!handedOff)
+                        ArrayPool<byte>.Shared.Return(frame);
+                }
             }
         }
         catch (IOException error) when (
@@ -340,15 +356,26 @@ public class GEarthExtension : IInterceptor, IDisposable
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
             {
             }
+            while (frames.Reader.TryRead(out var leftover))
+                ArrayPool<byte>.Shared.Return(leftover.Buffer);
             if (!validated.Task.IsCompleted)
                 validated.TrySetException(new InvalidDataException("The endpoint closed before the G-Earth handshake."));
         }
     }
 
-    private async Task ReadFramesAsync(ChannelReader<(short Header, ReadOnlyMemory<byte> Body)> frames, CancellationToken cancellation_token)
+    private async Task ReadFramesAsync(ChannelReader<(short Header, byte[] Buffer, int Length)> frames, CancellationToken cancellation_token)
     {
         await foreach (var frame in frames.ReadAllAsync(cancellation_token).ConfigureAwait(false))
-            await ReadFrameAsync(frame.Header, frame.Body, cancellation_token).ConfigureAwait(false);
+        {
+            try
+            {
+                await ReadFrameAsync(frame.Header, frame.Buffer.AsMemory(2, frame.Length - 2), cancellation_token).ConfigureAwait(false);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(frame.Buffer);
+            }
+        }
     }
 
     private async Task ReadFrameAsync(short header, ReadOnlyMemory<byte> body, CancellationToken cancellation_token)
@@ -442,21 +469,25 @@ public class GEarthExtension : IInterceptor, IDisposable
             return Task.CompletedTask;
         }
 
-        if (!string.Equals(start.ClientType, "FLASH", StringComparison.OrdinalIgnoreCase))
+        bool explicitHtml5 = string.Equals(start.ClientType, "HTML5", StringComparison.OrdinalIgnoreCase);
+        if (!explicitHtml5 && !string.Equals(start.ClientType, "FLASH", StringComparison.OrdinalIgnoreCase))
         {
             Diag.Warn("Rejected a connection start for an unsupported client type.", Category);
             EndSession();
             return Task.CompletedTask;
         }
 
-        return StartConnectionCoreAsync(start, cancellation_token);
+        return StartConnectionCoreAsync(start, explicitHtml5, cancellation_token);
     }
 
     private async Task StartConnectionCoreAsync(
         ConnectionStartInfo start,
+        bool explicitHtml5,
         CancellationToken cancellation_token)
     {
-        var session = new Session(start.Host, start.Port, start.HotelVersion, start.ClientIdentifier);
+        var session = explicitHtml5
+            ? new Session(start.Host, start.Port, start.HotelVersion, start.ClientIdentifier, WireClient.Html5)
+            : new Session(start.Host, start.Port, start.HotelVersion, start.ClientIdentifier);
         bool html5 = session.Client is WireClient.Html5;
         Exception? preparation_error = null;
         if (!html5 && CatalogReadiness is { } readiness)
@@ -588,7 +619,12 @@ public class GEarthExtension : IInterceptor, IDisposable
                 _ = reader.ReadString();
                 MessageDirection direction = isOutgoing ? MessageDirection.Out : MessageDirection.In;
                 if (name != "NULL")
+                {
                     loaded.Add(direction, headerId, name);
+                    string stripped = StripHandshakeSuffix(name);
+                    if (!string.Equals(stripped, name, StringComparison.OrdinalIgnoreCase))
+                        loaded.AddAlias(direction, headerId, stripped);
+                }
             }
             if (count > 0)
                 catalog = loaded;
@@ -679,25 +715,25 @@ public class GEarthExtension : IInterceptor, IDisposable
     /// </summary>
     private void HandleIntercept(ReadOnlySpan<byte> body)
     {
-        string messageString;
-        int formatId;
-        try
+        if (body.Length < 4)
         {
-            var reader = new GControlReader(body);
-            messageString = reader.ReadLongString();
-            formatId = reader.IsEof ? 0 : reader.ReadInt();
-        }
-        catch (Exception error)
-        {
-            // The frame itself is unreadable, so there is nothing to echo back.
-            Diag.Error($"Unreadable intercept frame: {error.Message}", Category);
+            Diag.Error("Unreadable intercept frame: truncated message length.", Category);
             return;
         }
+        int msgLen = BinaryPrimitives.ReadInt32BigEndian(body);
+        if (msgLen < 0 || 4 + msgLen > body.Length)
+        {
+            Diag.Error("Unreadable intercept frame: invalid message length.", Category);
+            return;
+        }
+        ReadOnlySpan<byte> msgBytes = body.Slice(4, msgLen);
+        int trailing = body.Length - (4 + msgLen);
+        int formatId = trailing >= 4 ? BinaryPrimitives.ReadInt32BigEndian(body.Slice(4 + msgLen, 4)) : 0;
 
         bool replied = false;
         try
         {
-            replied = ForwardIntercept(messageString, formatId);
+            replied = ForwardInterceptSpan(body, msgBytes, formatId, trailing == 4);
         }
         catch (Exception error)
         {
@@ -705,21 +741,28 @@ public class GEarthExtension : IInterceptor, IDisposable
         }
 
         if (!replied)
-            EchoIntercept(messageString, formatId);
+            EchoRawIntercept(msgBytes, formatId);
     }
 
-    /// <summary>
-    /// Sends an intercepted packet back exactly as it arrived, which is how a packet that could
-    /// not be understood is passed through without stalling the connection.
-    /// </summary>
-    private void EchoIntercept(string messageString, int formatId)
+    private void EchoRawIntercept(ReadOnlySpan<byte> msgBytes, int formatId)
     {
         try
         {
-            var writer = new GControlWriter(GControl.Incoming.ManipulatedPacket);
-            writer.WriteLongString(messageString);
-            writer.WriteInt(formatId);
-            SendFrame(writer);
+            int bodyLen = 4 + msgBytes.Length + 4;
+            byte[] rented = ArrayPool<byte>.Shared.Rent(6 + bodyLen);
+            try
+            {
+                BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(0, 4), 2 + bodyLen);
+                BinaryPrimitives.WriteInt16BigEndian(rented.AsSpan(4, 2), GControl.Incoming.ManipulatedPacket);
+                BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(6, 4), msgBytes.Length);
+                msgBytes.CopyTo(rented.AsSpan(10));
+                BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(10 + msgBytes.Length, 4), formatId);
+                SendRawBytes(rented, 6 + bodyLen);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
         }
         catch (Exception error)
         {
@@ -727,46 +770,87 @@ public class GEarthExtension : IInterceptor, IDisposable
         }
     }
 
-    /// <returns>Whether the packet was answered; a false result still needs an echoed reply.</returns>
-    private bool ForwardIntercept(string messageString, int formatId)
+    private bool ForwardInterceptSpan(ReadOnlySpan<byte> rawBody, ReadOnlySpan<byte> msgBytes, int formatId, bool exactEcho)
     {
-        lock (_catalog_sync)
-            return ForwardBoundIntercept(messageString, formatId);
-    }
+        int tab1 = msgBytes.IndexOf((byte)'\t');
+        if (tab1 < 0)
+            throw new InvalidDataException("Malformed intercept message.");
+        ReadOnlySpan<byte> after1 = msgBytes[(tab1 + 1)..];
+        int tab2 = after1.IndexOf((byte)'\t');
+        if (tab2 < 0)
+            throw new InvalidDataException("Malformed intercept message.");
+        ReadOnlySpan<byte> after2 = after1[(tab2 + 1)..];
+        int tab3 = after2.IndexOf((byte)'\t');
+        if (tab3 < 0)
+            throw new InvalidDataException("Malformed intercept message.");
 
-    private bool ForwardBoundIntercept(string messageString, int formatId)
-    {
-        HMessage message = HMessage.Parse(messageString);
-        message.Packet.Context = Messages.GetParserContext();
-        Packet originalPacket = message.Packet;
+        bool initiallyBlocked = tab1 == 1 && msgBytes[0] == (byte)'1';
+        if (!Utf8Parser.TryParse(after1[..tab2], out int index, out int consumed) || consumed != tab2)
+            throw new FormatException("Invalid intercept sequence index.");
+        ReadOnlySpan<byte> dirSpan = after2[..tab3];
+        MessageDirection direction = dirSpan.SequenceEqual("TOCLIENT"u8) ? MessageDirection.In : MessageDirection.Out;
+        ReadOnlySpan<byte> hpacket = after2[(tab3 + 1)..];
+        if (hpacket.Length < 7)
+            throw new InvalidDataException("The intercepted packet is shorter than its wire header.");
+        bool initiallyEdited = hpacket[0] == (byte)'1';
+        ReadOnlySpan<byte> rawEva = hpacket[1..];
+        int declaredLength = BinaryPrimitives.ReadInt32BigEndian(rawEva);
+        if (declaredLength < 2 || declaredLength != rawEva.Length - 4)
+        {
+            throw new InvalidDataException(
+                $"The intercepted packet is incomplete: declared {(long)declaredLength + 4} bytes, received {rawEva.Length}.");
+        }
+        short headerId = BinaryPrimitives.ReadInt16BigEndian(rawEva.Slice(4, 2));
+        var packetHeader = new Header(direction, headerId);
+        ReadOnlySpan<byte> payload = rawEva[6..];
+
+        if (Intercepted is null && !_dispatcher.HasHandlers(packetHeader))
+        {
+            if (exactEcho)
+                SendEchoControlFrame(GControl.Incoming.ManipulatedPacket, rawBody);
+            else
+                EchoRawIntercept(msgBytes, formatId);
+            return true;
+        }
+
+        Packet originalPacket = new(packetHeader, new PacketBuffer(payload));
         Packet? serializedPacket = null;
-        bool replied = false;
+        bool isBlocked;
+        bool isEdited;
+        bool unchanged;
+        Header finalHeader;
+        byte[]? editedPayload = null;
+        int editedPayloadLen = 0;
 
         try
         {
-            byte[] before = originalPacket.Buffer.Span.ToArray();
-            var intercept = new Intercept { Packet = originalPacket, Sequence = message.Index };
-
-            try
+            lock (_catalog_sync)
             {
-                Publish(Intercepted, intercept, nameof(Intercepted));
-                _dispatcher.Dispatch(intercept);
-            }
-            catch (Exception error)
-            {
-                Diag.Error($"Interceptor dispatch failed: {error}", Category);
-            }
+                originalPacket.Context = Messages.GetParserContext();
+                var intercept = new Intercept { Packet = originalPacket, Sequence = index };
+                try
+                {
+                    Publish(Intercepted, intercept, nameof(Intercepted));
+                    _dispatcher.Dispatch(intercept);
+                }
+                catch (Exception error)
+                {
+                    Diag.Error($"Interceptor dispatch failed: {error}", Category);
+                }
 
-            serializedPacket = intercept.Packet;
-            message.IsBlocked = intercept.IsBlocked;
-            message.Packet = serializedPacket;
-            message.IsEdited = !before.AsSpan().SequenceEqual(serializedPacket.Buffer.Span);
-
-            var writer = new GControlWriter(GControl.Incoming.ManipulatedPacket);
-            writer.WriteLongString(message.Stringify());
-            writer.WriteInt(formatId);
-            SendFrame(writer);
-            replied = true;
+                serializedPacket = intercept.Packet;
+                isBlocked = intercept.IsBlocked;
+                finalHeader = serializedPacket.Header;
+                ReadOnlySpan<byte> finalSpan = serializedPacket.Buffer.Span;
+                isEdited = !payload.SequenceEqual(finalSpan) || finalHeader != packetHeader;
+                unchanged = !isEdited && isBlocked == initiallyBlocked && (!initiallyEdited);
+                if (!unchanged)
+                {
+                    editedPayloadLen = finalSpan.Length;
+                    editedPayload = ArrayPool<byte>.Shared.Rent(Math.Max(editedPayloadLen, 1));
+                    finalSpan.CopyTo(editedPayload);
+                }
+            }
         }
         finally
         {
@@ -775,7 +859,89 @@ public class GEarthExtension : IInterceptor, IDisposable
             originalPacket.Dispose();
         }
 
-        return replied;
+        if (unchanged)
+        {
+            if (exactEcho)
+                SendEchoControlFrame(GControl.Incoming.ManipulatedPacket, rawBody);
+            else
+                EchoRawIntercept(msgBytes, formatId);
+            return true;
+        }
+
+        try
+        {
+            SendManipulatedSpan(isBlocked, index, direction, isEdited, finalHeader.Value, editedPayload.AsSpan(0, editedPayloadLen), formatId);
+            return true;
+        }
+        finally
+        {
+            if (editedPayload is not null)
+                ArrayPool<byte>.Shared.Return(editedPayload);
+        }
+    }
+
+    private void SendEchoControlFrame(short controlHeader, ReadOnlySpan<byte> body)
+    {
+        int total = 6 + body.Length;
+        byte[] rented = ArrayPool<byte>.Shared.Rent(total);
+        try
+        {
+            BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(0, 4), 2 + body.Length);
+            BinaryPrimitives.WriteInt16BigEndian(rented.AsSpan(4, 2), controlHeader);
+            body.CopyTo(rented.AsSpan(6));
+            SendRawBytes(rented, total);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
+    }
+
+    private void SendManipulatedSpan(
+        bool isBlocked,
+        int index,
+        MessageDirection direction,
+        bool isEdited,
+        short headerId,
+        ReadOnlySpan<byte> payload,
+        int formatId)
+    {
+        ReadOnlySpan<byte> dirBytes = direction == MessageDirection.In ? "TOCLIENT"u8 : "TOSERVER"u8;
+        int maxPrefix = 1 + 1 + 11 + 1 + dirBytes.Length + 1 + 1;
+        int maxTotal = 6 + 4 + maxPrefix + 6 + payload.Length + 4;
+        byte[] rented = ArrayPool<byte>.Shared.Rent(maxTotal);
+        try
+        {
+            int pos = 10;
+            rented[pos++] = isBlocked ? (byte)'1' : (byte)'0';
+            rented[pos++] = (byte)'\t';
+            Utf8Formatter.TryFormat(index, rented.AsSpan(pos), out int idxLen);
+            pos += idxLen;
+            rented[pos++] = (byte)'\t';
+            dirBytes.CopyTo(rented.AsSpan(pos));
+            pos += dirBytes.Length;
+            rented[pos++] = (byte)'\t';
+            rented[pos++] = isEdited ? (byte)'1' : (byte)'0';
+            BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(pos, 4), 2 + payload.Length);
+            pos += 4;
+            BinaryPrimitives.WriteInt16BigEndian(rented.AsSpan(pos, 2), headerId);
+            pos += 2;
+            payload.CopyTo(rented.AsSpan(pos));
+            pos += payload.Length;
+
+            int msgLen = pos - 10;
+            BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(6, 4), msgLen);
+            BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(pos, 4), formatId);
+            pos += 4;
+
+            BinaryPrimitives.WriteInt32BigEndian(rented.AsSpan(0, 4), pos - 4);
+            BinaryPrimitives.WriteInt16BigEndian(rented.AsSpan(4, 2), GControl.Incoming.ManipulatedPacket);
+            SendRawBytes(rented, pos);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
     }
 
     /// <summary>Sends a packet to the client or the server within the current session.</summary>
@@ -861,13 +1027,12 @@ public class GEarthExtension : IInterceptor, IDisposable
         }
     }
 
-    private void SendFrame(GControlWriter writer)
+    private void SendRawBytes(byte[] frame, int length)
     {
-        byte[] frame = writer.ToFrame();
         _writeLock.Wait();
         try
         {
-            _stream!.Write(frame, 0, frame.Length);
+            _stream!.Write(frame, 0, length);
             _stream.Flush();
         }
         finally
@@ -876,15 +1041,22 @@ public class GEarthExtension : IInterceptor, IDisposable
         }
     }
 
+    private void SendFrame(GControlWriter writer)
+    {
+        byte[] frame = writer.ToFrame();
+        SendRawBytes(frame, frame.Length);
+    }
+
     private static async Task<bool> ReadExactAsync(
         NetworkStream stream,
         byte[] buffer,
+        int length,
         CancellationToken cancellationToken)
     {
         int offset = 0;
-        while (offset < buffer.Length)
+        while (offset < length)
         {
-            int read = await stream.ReadAsync(buffer.AsMemory(offset), cancellationToken).ConfigureAwait(false);
+            int read = await stream.ReadAsync(buffer.AsMemory(offset, length - offset), cancellationToken).ConfigureAwait(false);
             if (read == 0)
                 return false;
             offset += read;
@@ -892,22 +1064,40 @@ public class GEarthExtension : IInterceptor, IDisposable
         return true;
     }
 
-    /// <summary>Closes the connection to G-Earth, which ends <see cref="RunAsync"/>.</summary>
+    private static string StripHandshakeSuffix(string name)
+    {
+        ReadOnlySpan<string> suffixes = ["MessageEvent", "MessageComposer", "Event", "Composer"];
+        foreach (string suffix in suffixes)
+        {
+            if (name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal))
+                return name[..^suffix.Length];
+        }
+        return name;
+    }
+
     public void Dispose()
     {
-        _writeLock.Wait();
+        bool owned = false;
         try
         {
+            _writeLock.Wait();
+            owned = true;
             if (_disposed)
                 return;
             _disposed = true;
             _stream?.Dispose();
             _client?.Dispose();
         }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
         finally
         {
-            _writeLock.Release();
+            if (owned)
+                _writeLock.Release();
         }
+        _writeLock.Dispose();
         GC.SuppressFinalize(this);
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Qx.Diagnostics;
 using Qx.Protocol;
 using Qx;
@@ -23,14 +24,14 @@ public sealed class InterceptDispatcher
 
     private sealed class Bindings
     {
-        public required Dictionary<Header, Action<Intercept>[]> Index;
+        public required ConcurrentDictionary<Header, Action<Intercept>[]> Index;
         public required IReadOnlyList<Identifier> Unresolved;
         public required IReadOnlyList<MessageKey> UnresolvedKeys;
     }
 
     private static readonly Bindings Empty = new()
     {
-        Index = [],
+        Index = new(),
         Unresolved = [],
         UnresolvedKeys = []
     };
@@ -55,11 +56,6 @@ public sealed class InterceptDispatcher
     /// <remarks>The failure is isolated: the remaining callbacks registered for the same header still run.</remarks>
     public event Action<Intercept, Exception>? CallbackFailed;
 
-    /// <summary>Registers a callback for packets with a header.</summary>
-    /// <param name="header">The header to intercept.</param>
-    /// <param name="callback">The callback that receives each matching packet.</param>
-    /// <returns>A handle that removes the callback when disposed.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="callback"/> is <see langword="null"/>.</exception>
     public IDisposable Add(Header header, Action<Intercept> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
@@ -67,7 +63,24 @@ public sealed class InterceptDispatcher
         lock (_sync)
         {
             _registrations.Add(registration);
-            _bindings = null;
+            if (_bindings is { } current && !ReferenceEquals(current, Empty))
+            {
+                if (current.Index.TryGetValue(header, out Action<Intercept>[]? existing))
+                {
+                    var next = new Action<Intercept>[existing.Length + 1];
+                    existing.CopyTo(next, 0);
+                    next[existing.Length] = callback;
+                    current.Index[header] = next;
+                }
+                else
+                {
+                    current.Index[header] = [callback];
+                }
+            }
+            else
+            {
+                _bindings = null;
+            }
         }
         return new Subscription(this, registration);
     }
@@ -142,6 +155,9 @@ public sealed class InterceptDispatcher
             _reported_keys.Clear();
         }
     }
+
+    public bool HasHandlers(Header header) =>
+        Snapshot().Index.ContainsKey(header);
 
     /// <summary>Runs every callback registered for the header of an intercepted packet.</summary>
     /// <remarks>
@@ -258,7 +274,7 @@ public sealed class InterceptDispatcher
         if (index.Count == 0 && unresolved is null && unresolved_keys is null)
             return Empty;
 
-        var frozen = new Dictionary<Header, Action<Intercept>[]>(index.Count);
+        var frozen = new ConcurrentDictionary<Header, Action<Intercept>[]>(Environment.ProcessorCount, index.Count);
         foreach ((Header key, List<Action<Intercept>> list) in index)
             frozen[key] = [.. list];
 
@@ -372,8 +388,33 @@ public sealed class InterceptDispatcher
     {
         lock (_sync)
         {
-            if (_registrations.Remove(registration))
-                _bindings = null;
+            if (!_registrations.Remove(registration))
+                return;
+            if (registration.Header is Header header && _bindings is { } current && !ReferenceEquals(current, Empty))
+            {
+                if (current.Index.TryGetValue(header, out Action<Intercept>[]? existing))
+                {
+                    int idx = Array.LastIndexOf(existing, registration.Callback);
+                    if (idx >= 0)
+                    {
+                        if (existing.Length == 1)
+                        {
+                            current.Index.TryRemove(header, out _);
+                        }
+                        else
+                        {
+                            var next = new Action<Intercept>[existing.Length - 1];
+                            if (idx > 0)
+                                Array.Copy(existing, 0, next, 0, idx);
+                            if (idx < existing.Length - 1)
+                                Array.Copy(existing, idx + 1, next, idx, existing.Length - idx - 1);
+                            current.Index[header] = next;
+                        }
+                        return;
+                    }
+                }
+            }
+            _bindings = null;
         }
     }
 

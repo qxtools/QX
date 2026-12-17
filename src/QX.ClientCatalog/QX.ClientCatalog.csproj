@@ -10,4 +10,8 @@
     <ProjectReference Include="..\QX.Protocol\QX.Protocol.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Html5Headers\html5_seed.json.gz" LogicalName="Qx.ClientCatalog.Html5Headers.html5_seed.json.gz" />
+  </ItemGroup>
+
 </Project>

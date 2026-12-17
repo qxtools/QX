@@ -276,9 +276,11 @@ internal sealed record MarketplaceStateUpdate(
 /// </remarks>
 public sealed class MarketplaceManager : GameStateManager
 {
+    private const int max_item_stats = 1024;
     private readonly object publication_sync = new();
     private readonly object state_sync = new();
     private readonly Dictionary<MarketplaceItemKey, MarketplaceItemStatsSnapshot> item_stats = [];
+    private readonly Queue<MarketplaceItemKey> item_stats_order = [];
     private MarketplaceSnapshot snapshot = MarketplaceSnapshot.Empty;
     private MarketplaceConfiguration? configuration;
     private MarketplaceCanMakeOfferResult? eligibility;
@@ -352,7 +354,14 @@ public sealed class MarketplaceManager : GameStateManager
                     state_generation,
                     MarketplaceStateChangeKind.ItemStats,
                     value,
-                    () => item_stats[key] = value);
+                    () =>
+                    {
+                        if (!item_stats.ContainsKey(key))
+                            item_stats_order.Enqueue(key);
+                        item_stats[key] = value;
+                        while (item_stats.Count > max_item_stats && item_stats_order.TryDequeue(out MarketplaceItemKey oldest))
+                            item_stats.Remove(oldest);
+                    });
             });
         OnIncoming(
             MessageContracts.Marketplace.Offers.MakeResult,
@@ -426,6 +435,7 @@ public sealed class MarketplaceManager : GameStateManager
                 search_result = null;
                 own_offers = null;
                 item_stats.Clear();
+                item_stats_order.Clear();
                 last_make_offer_result = null;
                 last_buy_result = null;
                 last_cancel_offer_result = null;

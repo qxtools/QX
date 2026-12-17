@@ -14,7 +14,8 @@ public enum GuildMemberType
     /// <summary>A user whose request to join is pending.</summary>
     Pending = 3,
     /// <summary>A user blocked from the group.</summary>
-    Blocked = 4
+    Blocked = 4,
+    Invited = 5
 }
 
 /// <summary>Specifies the category of members a group member list shows.</summary>
@@ -56,24 +57,24 @@ public sealed record GuildMember(
         GuildMemberType.Member;
     /// <summary>Gets whether the user's request to join is pending.</summary>
     public bool IsPending => Type is GuildMemberType.Pending;
-    /// <summary>Gets whether the user is blocked from the group.</summary>
     public bool IsBlocked => Type is GuildMemberType.Blocked;
+    public bool IsInvited => Type is GuildMemberType.Invited;
+    public int? InviteId { get; init; }
 
-    /// <summary>Parses a group member from a packet.</summary>
-    /// <param name="p">The packet reader.</param>
     public static GuildMember Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
-    private static GuildMember ParseFlash(in PacketReader p) =>
-        new(
-            (GuildMemberType)p.ReadInt(),
-            p.ReadInt(),
-            p.ReadString(),
-            p.ReadString(),
-            p.ReadString());
+    private static GuildMember ParseFlash(in PacketReader p)
+    {
+        var type = (GuildMemberType)p.ReadInt();
+        Id id = p.ReadInt();
+        string name = p.ReadString();
+        string figure = p.ReadString();
+        string memberSince = p.ReadString();
+        int? inviteId = type is GuildMemberType.Invited && p.Available >= 4 ? p.ReadInt() : null;
+        return new(type, id, name, figure, memberSince) { InviteId = inviteId };
+    }
 
-    /// <summary>Composes the group member into a packet.</summary>
-    /// <param name="p">The packet writer.</param>
     public void Compose(in PacketWriter p) =>
         FlashWire.Compose(this, in p, ComposeFlash);
 
@@ -85,6 +86,8 @@ public sealed record GuildMember(
         p.WriteString(value.Name);
         p.WriteString(value.Figure);
         p.WriteString(value.MemberSince);
+        if (value.Type is GuildMemberType.Invited)
+            p.WriteInt(value.InviteId ?? 0);
     }
 
     internal static void Validate(GuildMember value, in PacketWriter p)

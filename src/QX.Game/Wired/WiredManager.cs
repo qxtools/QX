@@ -945,7 +945,7 @@ public sealed partial class WiredManager : GameStateManager
             (message, state_generation) =>
             {
                 T value = snapshot_value(message);
-                Store(state_generation, kind, value, static () => { });
+                Store(state_generation, kind, value, static () => { }, preserve_collections: true);
             });
 
     private void OnChestCoins(CoinsChestContents message, long state_generation)
@@ -1123,7 +1123,8 @@ public sealed partial class WiredManager : GameStateManager
         long state_generation,
         WiredStateChangeKind kind,
         object? value,
-        Action mutation)
+        Action mutation,
+        bool preserve_collections = false)
     {
         lock (publication_sync)
         {
@@ -1136,18 +1137,18 @@ public sealed partial class WiredManager : GameStateManager
                 reset_generation = -1;
                 mutation();
                 revision++;
-                updated = PublishState();
+                updated = PublishState(preserve_collections);
             }
             StateChanged?.Invoke(new WiredStateUpdate(kind, updated, value));
         }
     }
 
-    private WiredSnapshot PublishState()
+    private WiredSnapshot PublishState(bool preserve_collections = false)
     {
-        IReadOnlyList<WiredChestContentsSnapshot> chest_snapshot = ReadOnly(
-            chests
-                .OrderBy(pair => pair.Key)
-                .Select(pair => pair.Value.Snapshot(pair.Key)));
+        WiredSnapshot prev = snapshot;
+        IReadOnlyList<WiredChestContentsSnapshot> chest_snapshot = preserve_collections
+            ? prev.Chests
+            : ReadOnly(chests.OrderBy(pair => pair.Key).Select(pair => pair.Value.Snapshot(pair.Key)));
         var updated = new WiredSnapshot(
             generation,
             revision,
@@ -1167,10 +1168,10 @@ public sealed partial class WiredManager : GameStateManager
             trade)
         {
             LabelsLoaded = labels_loaded,
-            Labels = ReadOnly(labels.Values.OrderBy(label => label.FurnitureId)),
+            Labels = preserve_collections ? prev.Labels : ReadOnly(labels.Values.OrderBy(label => label.FurnitureId)),
             LeaderboardsLoaded = leaderboards_loaded,
-            Leaderboards = ReadOnly(leaderboards.Values.OrderBy(board => board.OverlayInstanceId)),
-            LeaderboardChunks = ReadOnly(leaderboard_chunks.Values.OrderBy(chunk => chunk.OverlayInstanceId).ThenBy(chunk => chunk.ChunkIndex)),
+            Leaderboards = preserve_collections ? prev.Leaderboards : ReadOnly(leaderboards.Values.OrderBy(board => board.OverlayInstanceId)),
+            LeaderboardChunks = preserve_collections ? prev.LeaderboardChunks : ReadOnly(leaderboard_chunks.Values.OrderBy(chunk => chunk.OverlayInstanceId).ThenBy(chunk => chunk.ChunkIndex)),
             LeaderboardSubscription = leaderboard_subscription
         };
         Volatile.Write(ref snapshot, updated);

@@ -3,15 +3,10 @@ namespace Qx.Protocol;
 /// <summary>Represents a message declared in the message registry, with its key, direction and Flash names.</summary>
 public sealed class MessageDescriptor
 {
-    /// <summary>Initializes a new instance of the <see cref="MessageDescriptor"/> class.</summary>
-    /// <param name="key">The message key.</param>
-    /// <param name="direction">The direction, which must be <see cref="MessageDirection.In"/> or <see cref="MessageDirection.Out"/>.</param>
-    /// <param name="names">The Flash names of the message, the first being the primary name.</param>
-    /// <param name="hasExplicitKey">Whether the key is declared in the registry rather than generated.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="key"/> is empty, <paramref name="names"/> is empty, or a name is blank or not trimmed.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="direction"/> is not a single direction.</exception>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="names"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidDataException">Thrown when two names are the same, ignoring case.</exception>
+    private MessageKey _key;
+    private readonly string? _legacy_identity;
+    private readonly int _legacy_occurrence;
+
     public MessageDescriptor(
         MessageKey key,
         MessageDirection direction,
@@ -37,24 +32,42 @@ public sealed class MessageDescriptor
         if (declared.Count == 0)
             throw new ArgumentException("A message descriptor requires at least one name.", nameof(names));
 
-        Key = key;
+        _key = key;
         Direction = direction;
         HasExplicitKey = hasExplicitKey;
         Names = declared.AsReadOnly();
     }
 
-    /// <summary>Gets the message key.</summary>
-    public MessageKey Key { get; }
+    internal MessageDescriptor(
+        MessageDirection direction,
+        IReadOnlyList<string> names,
+        string legacyIdentity,
+        int legacyOccurrence)
+    {
+        Direction = direction;
+        HasExplicitKey = false;
+        Names = names;
+        _legacy_identity = legacyIdentity;
+        _legacy_occurrence = legacyOccurrence;
+    }
 
-    /// <summary>Gets the direction of the message.</summary>
+    public MessageKey Key
+    {
+        get
+        {
+            if (!_key.IsEmpty)
+                return _key;
+            MessageKey computed = MessageKey.Legacy(Direction, _legacy_identity!, _legacy_occurrence);
+            _key = computed;
+            return computed;
+        }
+    }
+
     public MessageDirection Direction { get; }
 
-    /// <summary>Gets whether the key is declared with <c>k:</c> in the registry rather than generated as a <c>legacy.</c> key.</summary>
     public bool HasExplicitKey { get; }
 
-    /// <summary>Gets the primary Flash name of the message.</summary>
     public string Name => Names[0];
 
-    /// <summary>Gets every Flash name of the message, the first being the primary name.</summary>
     public IReadOnlyList<string> Names { get; }
 }

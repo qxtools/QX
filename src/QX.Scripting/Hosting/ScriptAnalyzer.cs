@@ -102,10 +102,40 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
         [unknown_message, model_mismatch, unknown_directive, undeclared_control, .. WiredScriptChecks.Diagnostics];
 
     public static ImmutableArray<Diagnostic> Analyze(Compilation compilation, MessageNames names) =>
-        compilation.WithAnalyzers([new ScriptAnalyzer(names)])
-            .GetAnalyzerDiagnosticsAsync()
-            .GetAwaiter()
-            .GetResult();
+        AnalyzeDirect(compilation, names, CancellationToken.None);
+
+    [SuppressMessage(
+        "MicrosoftCodeAnalysisCorrectness",
+        "RS1030",
+        Justification = "Direct host-side analysis runs outside the Roslyn analyzer driver.")]
+    public static ImmutableArray<Diagnostic> AnalyzeDirect(
+        Compilation compilation,
+        MessageNames names,
+        CancellationToken ct)
+    {
+        var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
+        void Report(Diagnostic d) => diagnostics.Add(d);
+
+        INamedTypeSymbol? globals = compilation.GetTypeByMetadataName(typeof(ScriptGlobals).FullName!);
+        INamedTypeSymbol? ui = compilation.GetTypeByMetadataName(typeof(ScriptUi).FullName!);
+        INamedTypeSymbol? header_index = compilation.GetTypeByMetadataName(typeof(HeaderIndex).FullName!);
+        ScriptChecks? checks = globals is not null && ui is not null && header_index is not null
+            ? new ScriptChecks(names, compilation, globals, ui, header_index)
+            : null;
+
+        var wired_symbols = WiredScriptChecks.CreateLazySymbols(compilation);
+        foreach (SyntaxTree tree in compilation.SyntaxTrees)
+        {
+            if (checks is not null)
+                checks.CheckDirectivesCore(tree, Report, ct);
+            SemanticModel model = compilation.GetSemanticModel(tree, ignoreAccessibility: false);
+            if (checks is not null)
+                checks.CheckCallsCore(model, Report, ct);
+            WiredScriptChecks.AnalyzeDirect(wired_symbols, model, Report, ct);
+        }
+
+        return diagnostics.ToImmutable();
+    }
 
     public override void Initialize(AnalysisContext context)
     {
@@ -140,46 +170,80 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
         private readonly ConcurrentDictionary<SyntaxTree, UiSpec> _panels = new();
         private readonly ConcurrentDictionary<Type, INamedTypeSymbol?> _models = new();
 
-        public void CheckDirectives(SyntaxTreeAnalysisContext context)
+        public void CheckDirectives(SyntaxTreeAnalysisContext context) =>
+            CheckDirectivesCore(context.Tree, context.ReportDiagnostic, context.CancellationToken);
+
+        public void CheckDirectivesCore(SyntaxTree tree, Action<Diagnostic> report, CancellationToken ct)
         {
-            foreach (UiUnknownDirective directive in Panel(context.Tree, context.CancellationToken).UnknownDirectives)
+            foreach (UiUnknownDirective directive in Panel(tree, ct).UnknownDirectives)
             {
-                context.ReportDiagnostic(Diagnostic.Create(
+                report(Diagnostic.Create(
                     unknown_directive,
-                    Location.Create(context.Tree, new TextSpan(directive.Offset, directive.Key.Length)),
+                    Location.Create(tree, new TextSpan(directive.Offset, directive.Key.Length)),
                     $"'//@ui:{directive.Key}' is not a panel directive. The directives are {directive_names}."));
             }
         }
 
-        public void CheckCalls(SemanticModelAnalysisContext context)
+        public void CheckCalls(SemanticModelAnalysisContext context) =>
+            CheckCallsCore(context.SemanticModel, context.ReportDiagnostic, context.CancellationToken);
+
+        public void CheckCallsCore(SemanticModel model, Action<Diagnostic> report, CancellationToken ct)
         {
-            var controls = new List<ControlCall>();
-            foreach (SyntaxNode node in context.SemanticModel.SyntaxTree.GetRoot(context.CancellationToken).DescendantNodes())
+            List<ControlCall>? controls = null;
+            foreach (SyntaxNode node in model.SyntaxTree.GetRoot(ct).DescendantNodes())
             {
                 switch (node)
                 {
                     case InvocationExpressionSyntax invocation:
-                        CheckInvocation(context, invocation, controls);
+                        if (MightBeRelevantInvocation(invocation))
+                            CheckInvocation(model, invocation, ref controls, report, ct);
                         break;
                     case ElementAccessExpressionSyntax access:
-                        CheckHeaderLookup(context, access);
+                        if (MightBeHeaderLookup(access))
+                            CheckHeaderLookup(model, access, report, ct);
                         break;
                 }
             }
-            CheckControls(context, controls);
+            if (controls is not null)
+                CheckControls(model, controls, report, ct);
+        }
+
+        private static bool MightBeRelevantInvocation(InvocationExpressionSyntax invocation)
+        {
+            string? name = invocation.Expression switch
+            {
+                IdentifierNameSyntax id => id.Identifier.ValueText,
+                GenericNameSyntax generic => generic.Identifier.ValueText,
+                MemberAccessExpressionSyntax ma => ma.Name.Identifier.ValueText,
+                _ => null
+            };
+            return name is not null && (message_methods.ContainsKey(name) || control_methods.Contains(name));
+        }
+
+        private static bool MightBeHeaderLookup(ElementAccessExpressionSyntax access)
+        {
+            string? target = access.Expression switch
+            {
+                IdentifierNameSyntax id => id.Identifier.ValueText,
+                MemberAccessExpressionSyntax ma => ma.Name.Identifier.ValueText,
+                _ => null
+            };
+            return target is nameof(ScriptGlobals.In) or nameof(ScriptGlobals.Out);
         }
 
         private void CheckInvocation(
-            SemanticModelAnalysisContext context,
+            SemanticModel model,
             InvocationExpressionSyntax invocation,
-            List<ControlCall> controls)
+            ref List<ControlCall>? controls,
+            Action<Diagnostic> report,
+            CancellationToken ct)
         {
-            if (context.SemanticModel.GetSymbolInfo(invocation, context.CancellationToken).Symbol is not IMethodSymbol method)
+            if (model.GetSymbolInfo(invocation, ct).Symbol is not IMethodSymbol method)
                 return;
             if (SymbolEqualityComparer.Default.Equals(method.ContainingType, globals) &&
                 message_methods.TryGetValue(method.Name, out MessageDirection direction))
             {
-                CheckMessages(context, invocation.ArgumentList, method, direction);
+                CheckMessages(model, invocation.ArgumentList, method, direction, report, ct);
             }
             else if (SymbolEqualityComparer.Default.Equals(method.ContainingType, ui) &&
                      control_methods.Contains(method.Name) &&
@@ -187,18 +251,21 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
                          .Where(argument => argument.Parameter.Ordinal == 0)
                          .Select(argument => argument.Value)
                          .FirstOrDefault() is { } value &&
-                     Constant(context, value) is { } control)
+                     Constant(model, value, ct) is { } control)
             {
-                controls.Add(new ControlCall(method.Name, value, control));
+                (controls ??= []).Add(new ControlCall(method.Name, value, control));
             }
         }
 
-        private void CheckHeaderLookup(SemanticModelAnalysisContext context, ElementAccessExpressionSyntax access)
+        private void CheckHeaderLookup(
+            SemanticModel model,
+            ElementAccessExpressionSyntax access,
+            Action<Diagnostic> report,
+            CancellationToken ct)
         {
-            SemanticModel model = context.SemanticModel;
-            if (model.GetSymbolInfo(access, context.CancellationToken).Symbol is not IPropertySymbol { IsIndexer: true } indexer ||
+            if (model.GetSymbolInfo(access, ct).Symbol is not IPropertySymbol { IsIndexer: true } indexer ||
                 !SymbolEqualityComparer.Default.Equals(indexer.ContainingType, header_index) ||
-                model.GetSymbolInfo(access.Expression, context.CancellationToken).Symbol is not IPropertySymbol source ||
+                model.GetSymbolInfo(access.Expression, ct).Symbol is not IPropertySymbol source ||
                 !SymbolEqualityComparer.Default.Equals(source.ContainingType, globals) ||
                 source.Name is not (nameof(ScriptGlobals.In) or nameof(ScriptGlobals.Out)))
             {
@@ -208,18 +275,20 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
             MessageDirection direction = source.Name == nameof(ScriptGlobals.In) ? MessageDirection.In : MessageDirection.Out;
             foreach (ArgumentSyntax argument in access.ArgumentList.Arguments)
             {
-                if (Constant(context, argument.Expression) is { } name && !names.IsKnown(direction, name))
-                    Report(context, unknown_message, argument.Expression, names.Unknown(direction, name));
+                if (Constant(model, argument.Expression, ct) is { } name && !names.IsKnown(direction, name))
+                    Report(report, unknown_message, argument.Expression, names.Unknown(direction, name));
             }
         }
 
         private void CheckMessages(
-            SemanticModelAnalysisContext context,
+            SemanticModel model,
             ArgumentListSyntax arguments,
             IMethodSymbol method,
-            MessageDirection direction)
+            MessageDirection direction,
+            Action<Diagnostic> report,
+            CancellationToken ct)
         {
-            INamedTypeSymbol? model = method.IsGenericMethod &&
+            INamedTypeSymbol? targetModel = method.IsGenericMethod &&
                 method.TypeArguments[0] is INamedTypeSymbol argument &&
                 MessageNames.IsModelAssembly(argument.ContainingAssembly?.Name)
                     ? argument
@@ -227,17 +296,17 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
 
             foreach (ExpressionSyntax value in Arguments(arguments, method.Parameters).SelectMany(NameValues))
             {
-                if (Constant(context, value) is not { } name)
+                if (Constant(model, value, ct) is not { } name)
                     continue;
                 if (!names.IsKnown(direction, name))
-                    Report(context, unknown_message, value, names.Unknown(direction, name));
-                else if (model is not null)
-                    CheckModel(context, value, direction, name, model);
+                    Report(report, unknown_message, value, names.Unknown(direction, name));
+                else if (targetModel is not null)
+                    CheckModel(report, value, direction, name, targetModel);
             }
         }
 
         private void CheckModel(
-            SemanticModelAnalysisContext context,
+            Action<Diagnostic> report,
             ExpressionSyntax value,
             MessageDirection direction,
             string name,
@@ -245,14 +314,18 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
         {
             bool IsModel(Type type) => SymbolEqualityComparer.Default.Equals(ModelSymbol(type), model);
             if (names.ModelDirections(direction, name, IsModel) == MessageDirection.None)
-                Report(context, model_mismatch, value, names.Mismatch(direction, name, model.Name, IsModel));
+                Report(report, model_mismatch, value, names.Mismatch(direction, name, model.Name, IsModel));
         }
 
-        private void CheckControls(SemanticModelAnalysisContext context, List<ControlCall> controls)
+        private void CheckControls(
+            SemanticModel model,
+            List<ControlCall> controls,
+            Action<Diagnostic> report,
+            CancellationToken ct)
         {
             if (controls.Count == 0)
                 return;
-            UiSpec panel = Panel(context.SemanticModel.SyntaxTree, context.CancellationToken);
+            UiSpec panel = Panel(model.SyntaxTree, ct);
             if (!panel.HasUi)
                 return;
 
@@ -261,7 +334,7 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
             foreach (ControlCall control in controls)
             {
                 if (!declared.Contains(control.Name))
-                    Report(context, undeclared_control, control.Value, $"The panel declares no control named '{control.Name}'.");
+                    Report(report, undeclared_control, control.Value, $"The panel declares no control named '{control.Name}'.");
             }
         }
 
@@ -300,14 +373,14 @@ internal sealed class ScriptAnalyzer(MessageNames names) : DiagnosticAnalyzer
                 _ => []
             };
 
-        private static string? Constant(SemanticModelAnalysisContext context, ExpressionSyntax value) =>
-            context.SemanticModel.GetConstantValue(value, context.CancellationToken) is { HasValue: true, Value: string text } &&
+        private static string? Constant(SemanticModel model, ExpressionSyntax value, CancellationToken ct) =>
+            model.GetConstantValue(value, ct) is { HasValue: true, Value: string text } &&
             !string.IsNullOrWhiteSpace(text)
                 ? text
                 : null;
 
-        private static void Report(SemanticModelAnalysisContext context, DiagnosticDescriptor descriptor, ExpressionSyntax value, string message) =>
-            context.ReportDiagnostic(Diagnostic.Create(descriptor, value.GetLocation(), message));
+        private static void Report(Action<Diagnostic> report, DiagnosticDescriptor descriptor, ExpressionSyntax value, string message) =>
+            report(Diagnostic.Create(descriptor, value.GetLocation(), message));
 
         private readonly record struct Argument(IParameterSymbol Parameter, ExpressionSyntax Value);
 

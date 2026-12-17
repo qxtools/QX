@@ -5,11 +5,51 @@ namespace Qx.Mcp;
 
 public sealed class McpTool
 {
+    private object? _input_schema;
+    private Func<object>? _input_schema_factory;
+    private object? _output_schema;
+    private Func<object?>? _output_schema_factory;
+    private bool _output_schema_loaded;
+
     public required string Name { get; init; }
     public string? Title { get; init; }
     public required string Description { get; init; }
-    public required object InputSchema { get; init; }
-    public object? OutputSchema { get; init; }
+
+    public object InputSchema
+    {
+        get => _input_schema ??= _input_schema_factory?.Invoke()
+            ?? throw new InvalidOperationException($"Tool '{Name}' has no input schema.");
+        init => _input_schema = value;
+    }
+
+    public Func<object>? InputSchemaFactory
+    {
+        init => _input_schema_factory = value;
+    }
+
+    public object? OutputSchema
+    {
+        get
+        {
+            if (!_output_schema_loaded && _output_schema_factory is { } factory)
+            {
+                _output_schema = factory();
+                _output_schema_loaded = true;
+            }
+            return _output_schema;
+        }
+        init
+        {
+            _output_schema = value;
+            _output_schema_loaded = true;
+        }
+    }
+
+    public Func<object?>? OutputSchemaFactory
+    {
+        init => _output_schema_factory = value;
+    }
+
     public IReadOnlyDictionary<string, object?>? Metadata { get; init; }
     public required McpToolAnnotations Annotations { get; init; }
     public required Func<JsonElement, CancellationToken, Task<string>> Handler { get; init; }

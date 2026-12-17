@@ -76,15 +76,19 @@ public sealed class ExternalTexts : IReadOnlyDictionary<string, string>
     public static ExternalTexts Load(string content)
     {
         var texts = new ExternalTexts();
-        foreach (string line in content.Split('\n'))
+        texts._entries.EnsureCapacity(Math.Max(64, content.Length / 48));
+        foreach (ReadOnlySpan<char> line in content.AsSpan().EnumerateLines())
         {
             int split = line.IndexOf('=');
             if (split <= 0)
                 continue;
-            string key = line[..split].Trim();
-            string value = line[(split + 1)..].TrimEnd('\r');
-            if (key.Length > 0)
-                texts._entries.TryAdd(key, value);
+            ReadOnlySpan<char> key_span = line[..split].Trim();
+            if (key_span.IsEmpty)
+                continue;
+            ReadOnlySpan<char> val_span = line[(split + 1)..];
+            string key = key_span.ToString();
+            if (!texts._entries.ContainsKey(key))
+                texts._entries[key] = val_span.ToString();
         }
         return texts;
     }

@@ -3,6 +3,7 @@
   <PropertyGroup>
     <RootNamespace>Qx.Scripting</RootNamespace>
     <AssemblyName>QX.Scripting</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

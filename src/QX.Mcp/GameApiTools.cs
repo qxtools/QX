@@ -245,8 +245,8 @@ public static class GameApiTools
             Name = ToolName(descriptor.Id),
             Title = descriptor.Title,
             Description = descriptor.Description,
-            InputSchema = GameJson.InputSchema(descriptor),
-            OutputSchema = GameJson.OutputSchema(descriptor.ResultType),
+            InputSchemaFactory = () => GameJson.InputSchema(descriptor),
+            OutputSchemaFactory = () => GameJson.OutputSchema(descriptor.ResultType),
             Metadata = Metadata(descriptor),
             Listed = listed.Contains(descriptor.Id),
             Annotations = new McpToolAnnotations(

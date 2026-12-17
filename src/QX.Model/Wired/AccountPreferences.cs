@@ -57,35 +57,40 @@ public sealed record AccountPreferences(
     public static AccountPreferences Parse(in PacketReader p) =>
         FlashWire.Parse(in p, read);
 
-    private static AccountPreferences read(in PacketReader p) => new(
-        p.ReadInt(),
-        p.ReadInt(),
-        p.ReadInt(),
-        p.ReadBool(),
-        p.ReadBool(),
-        p.ReadBool(),
-        p.ReadInt(),
-        p.ReadInt(),
-        p.ReadBool(),
-        p.ReadBool(),
-        p.ReadBool(),
-        p.ReadInt(),
-        p.ReadBool(),
-        p.Available > 0 ? p.ReadBool() : null,
-        p.Available > 0 ? p.ReadString() : null,
-        p.Available > 0 ? p.ReadInt() : null,
-        p.Available > 0 ? p.ReadInt() : null,
-        p.Available > 0 ? p.ReadInt() : null,
-        p.Available > 0 ? p.ReadInt() : null,
-        p.Available > 0 ? p.ReadInt() : null)
+    private static AccountPreferences read(in PacketReader p)
     {
-        FlashTrailingValues = p.Available switch
-        {
-            0 => null,
-            8 => [p.ReadInt(), p.ReadInt()],
-            _ => throw new InvalidDataException("Flash account preferences require either no trailing data or two trailing integers after the online indicator preference.")
-        }
-    };
+        var result = new AccountPreferences(
+            p.ReadInt(),
+            p.ReadInt(),
+            p.ReadInt(),
+            p.ReadBool(),
+            p.ReadBool(),
+            p.ReadBool(),
+            p.ReadInt(),
+            p.ReadInt(),
+            p.ReadBool(),
+            p.ReadBool(),
+            p.ReadBool(),
+            p.ReadInt(),
+            p.ReadBool(),
+            p.Available > 0 ? p.ReadBool() : null,
+            p.Available > 0 ? p.ReadString() : null,
+            p.Available > 0 ? p.ReadInt() : null,
+            p.Available > 0 ? p.ReadInt() : null,
+            p.Available > 0 ? p.ReadInt() : null,
+            p.Available > 0 ? p.ReadInt() : null,
+            p.Available > 0 ? p.ReadInt() : null);
+
+        if (p.Available == 0)
+            return result;
+        if (p.Available % 4 != 0)
+            throw new InvalidDataException("Flash account preferences contain malformed trailing data.");
+        int count = p.Available / 4;
+        var trailing = new int[count];
+        for (int i = 0; i < count; i++)
+            trailing[i] = p.ReadInt();
+        return result with { FlashTrailingValues = trailing };
+    }
 
     /// <summary>Writes the preferences without filling omitted optional fields.</summary>
     /// <param name="p">The packet writer.</param>
@@ -103,8 +108,8 @@ public sealed record AccountPreferences(
             (value.ChatScrollSpeed is null && value.OnlineIndicatorPreference is not null) ||
             (value.OnlineIndicatorPreference is null && value.FlashTrailingValues is not null))
             throw new InvalidDataException("Optional account preferences must form a contiguous prefix.");
-        if (value.FlashTrailingValues is { Count: not 2 })
-            throw new InvalidDataException("Flash account preferences carry exactly two trailing integers.");
+        if (value.FlashTrailingValues is { Count: 0 })
+            throw new InvalidDataException("Flash account preferences trailing values cannot be empty.");
         p.WriteInt(value.UiVolume);
         p.WriteInt(value.FurniVolume);
         p.WriteInt(value.TraxVolume);

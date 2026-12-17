@@ -164,6 +164,8 @@ public sealed record ForumSnapshot(
 /// </remarks>
 public sealed class ForumManager : GameStateManager
 {
+    private const int max_pages = 256;
+    private const int max_items = 2048;
     private readonly ManagerStateGate _state = new();
     private readonly Dictionary<ForumListPageKey, ForumsList> _forum_pages = [];
     private readonly Dictionary<Id, ForumSummary> _forums = [];
@@ -646,6 +648,8 @@ public sealed class ForumManager : GameStateManager
             {
                 _details[details.GroupId] = details;
                 _forums[details.GroupId] = details.Summary;
+                TrimMap(_details, max_pages);
+                TrimMap(_forums, max_items);
                 snapshot = PublishSnapshot();
             },
             () => Publish(snapshot, DetailsChanged, listener => listener(details)));
@@ -667,6 +671,8 @@ public sealed class ForumManager : GameStateManager
                         page.StartIndex)] = page;
                 foreach (ForumSummary forum in page.Forums)
                     _forums[forum.GroupId] = forum;
+                TrimMap(_forum_pages, max_pages);
+                TrimMap(_forums, max_items);
                 snapshot = PublishSnapshot();
             },
             () => Publish(snapshot, ForumPageReceived, listener => listener(page)));
@@ -691,6 +697,8 @@ public sealed class ForumManager : GameStateManager
                         new ForumThreadKey(
                             page.GroupId,
                             thread.ThreadId)] = thread;
+                TrimMap(_thread_pages, max_pages);
+                TrimMap(_threads, max_items);
                 snapshot = PublishSnapshot();
             },
             () => Publish(snapshot, ThreadPageReceived, listener => listener(page)));
@@ -717,6 +725,8 @@ public sealed class ForumManager : GameStateManager
                             page.GroupId,
                             page.ThreadId,
                             post.MessageId)] = post;
+                TrimMap(_message_pages, max_pages);
+                TrimMap(_messages, max_items);
                 snapshot = PublishSnapshot();
             },
             () => Publish(snapshot, MessagePageReceived, listener => listener(page)));
@@ -736,12 +746,30 @@ public sealed class ForumManager : GameStateManager
                     new ForumThreadKey(
                         group_id,
                         thread.ThreadId)] = thread;
+                TrimMap(_threads, max_items);
                 snapshot = PublishSnapshot();
             },
             () => Publish(
                 snapshot,
                 ThreadChanged,
                 listener => listener(group_id, thread)));
+    }
+
+    private static void TrimMap<TKey, TValue>(Dictionary<TKey, TValue> map, int limit) where TKey : notnull
+    {
+        if (map.Count <= limit)
+            return;
+        int removeCount = map.Count - limit;
+        TKey[] keys = new TKey[removeCount];
+        int i = 0;
+        foreach (TKey key in map.Keys)
+        {
+            keys[i++] = key;
+            if (i == removeCount)
+                break;
+        }
+        foreach (TKey key in keys)
+            map.Remove(key);
     }
 
     private void StoreMessage(

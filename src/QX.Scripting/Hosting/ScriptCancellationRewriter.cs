@@ -1,36 +1,81 @@
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Scripting;
 using Microsoft.CodeAnalysis;
 
 namespace Qx.Scripting.Hosting;
 
-/// <summary>The rewritten script and the rewritten text of every file it loads.</summary>
-/// <param name="Main">The script's own code.</param>
-/// <param name="Loaded">Each <c>#load</c>ed file's code, keyed by its resolved path.</param>
-internal sealed record ScriptRewrite(string Main, IReadOnlyDictionary<string, string> Loaded);
-
-internal sealed class ScriptCancellationRewriter(SemanticModel semanticModel) : CSharpSyntaxRewriter
+internal sealed class ScriptCancellationRewriter : CSharpSyntaxRewriter
 {
     private static readonly string context_type = $"global::{typeof(ScriptExecutionContext).FullName}";
+    private static readonly StatementSyntax cancellation_statement =
+        SyntaxFactory.ParseStatement($"{context_type}.{nameof(ScriptExecutionContext.ThrowIfCancellationRequested)}();");
+    private static readonly ExpressionSyntax delay_expression =
+        SyntaxFactory.ParseExpression($"{context_type}.{nameof(ScriptExecutionContext.Delay)}");
+    private static readonly ExpressionSyntax sleep_expression =
+        SyntaxFactory.ParseExpression($"{context_type}.{nameof(ScriptExecutionContext.Sleep)}");
 
-    public static ScriptRewrite Rewrite(Script<object> script)
+    private readonly SemanticModel? _semantic_model;
+    private readonly INamedTypeSymbol? _task_symbol;
+    private readonly INamedTypeSymbol? _thread_symbol;
+    private bool _changed;
+
+    private ScriptCancellationRewriter(
+        SemanticModel? semanticModel,
+        INamedTypeSymbol? taskSymbol,
+        INamedTypeSymbol? threadSymbol)
     {
-        Compilation compilation = script.GetCompilation();
-        SyntaxTree main = compilation.SyntaxTrees.FirstOrDefault(tree =>
-                string.Equals(tree.FilePath, script.Options.FilePath, StringComparison.OrdinalIgnoreCase))
-            ?? compilation.SyntaxTrees.Last();
-        var loaded = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (SyntaxTree tree in compilation.SyntaxTrees)
-        {
-            if (!ReferenceEquals(tree, main))
-                loaded[tree.FilePath] = Rewrite(compilation, tree);
-        }
-        return new ScriptRewrite(Rewrite(compilation, main), loaded);
+        _semantic_model = semanticModel;
+        _task_symbol = taskSymbol;
+        _thread_symbol = threadSymbol;
     }
 
-    private static string Rewrite(Compilation compilation, SyntaxTree tree) =>
-        new ScriptCancellationRewriter(compilation.GetSemanticModel(tree, true)).Visit(tree.GetRoot())!.ToFullString();
+    public static bool NeedsSemanticCheck(SyntaxTree tree)
+    {
+        SyntaxNode root = tree.GetRoot();
+        foreach (SyntaxNode node in root.DescendantNodes())
+        {
+            if (node is UsingDirectiveSyntax directive && directive.StaticKeyword.IsKind(SyntaxKind.StaticKeyword))
+                return true;
+            if (node is InvocationExpressionSyntax invocation)
+            {
+                string? name = invocation.Expression switch
+                {
+                    MemberAccessExpressionSyntax ma => ma.Name.Identifier.ValueText,
+                    IdentifierNameSyntax id => id.Identifier.ValueText,
+                    _ => null
+                };
+                if (name is "Delay" or "Sleep" && invocation.Expression is MemberAccessExpressionSyntax)
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    public static SyntaxTree RewriteSyntaxOnly(SyntaxTree tree, out bool changed)
+    {
+        var rewriter = new ScriptCancellationRewriter(null, null, null);
+        SyntaxNode root = tree.GetRoot();
+        SyntaxNode next = rewriter.Visit(root)!;
+        changed = rewriter._changed;
+        return changed ? tree.WithRootAndOptions(next, tree.Options) : tree;
+    }
+
+    public static CSharpCompilation RewriteInPlace(CSharpCompilation compilation, SyntaxTree rootTree, out bool changed)
+    {
+        INamedTypeSymbol? taskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
+        INamedTypeSymbol? threadSymbol = compilation.GetTypeByMetadataName("System.Threading.Thread");
+        SemanticModel model = compilation.GetSemanticModel(rootTree, ignoreAccessibility: false);
+        var rewriter = new ScriptCancellationRewriter(model, taskSymbol, threadSymbol);
+        SyntaxNode next = rewriter.Visit(rootTree.GetRoot())!;
+        if (!rewriter._changed)
+        {
+            changed = false;
+            return compilation;
+        }
+        changed = true;
+        SyntaxTree updated = rootTree.WithRootAndOptions(next, rootTree.Options);
+        return compilation.ReplaceSyntaxTree(rootTree, updated);
+    }
 
     public override SyntaxNode? VisitWhileStatement(WhileStatementSyntax node)
     {
@@ -64,46 +109,100 @@ internal sealed class ScriptCancellationRewriter(SemanticModel semanticModel) : 
 
     public override SyntaxNode? VisitInvocationExpression(InvocationExpressionSyntax node)
     {
-        IMethodSymbol? method = semanticModel.GetSymbolInfo(node).Symbol as IMethodSymbol;
-        var rewritten = (InvocationExpressionSyntax)base.VisitInvocationExpression(node)!;
-
-        if (IsMethod(method, "System.Threading.Tasks.Task", "Delay"))
-            return WithRuntimeMethod(rewritten, nameof(ScriptExecutionContext.Delay));
-
-        if (IsMethod(method, "System.Threading.Thread", "Sleep"))
-            return WithRuntimeMethod(rewritten, nameof(ScriptExecutionContext.Sleep));
-
-        return rewritten;
+        if (_semantic_model is not null)
+        {
+            string? callName = node.Expression switch
+            {
+                MemberAccessExpressionSyntax ma => ma.Name.Identifier.ValueText,
+                IdentifierNameSyntax id => id.Identifier.ValueText,
+                _ => null
+            };
+            if (callName is "Delay" or "Sleep")
+            {
+                IMethodSymbol? method = _semantic_model.GetSymbolInfo(node).Symbol as IMethodSymbol;
+                var rewritten = (InvocationExpressionSyntax)base.VisitInvocationExpression(node)!;
+                if (method is not null && method.Name == "Delay" &&
+                    _task_symbol is not null && SymbolEqualityComparer.Default.Equals(method.ContainingType, _task_symbol))
+                {
+                    _changed = true;
+                    return rewritten.WithExpression(PreserveLineCount(delay_expression, rewritten.Expression));
+                }
+                if (method is not null && method.Name == "Sleep" &&
+                    _thread_symbol is not null && SymbolEqualityComparer.Default.Equals(method.ContainingType, _thread_symbol))
+                {
+                    _changed = true;
+                    return rewritten.WithExpression(PreserveLineCount(sleep_expression, rewritten.Expression));
+                }
+                return rewritten;
+            }
+        }
+        return base.VisitInvocationExpression(node);
     }
 
-    private static StatementSyntax WithCancellationCheck(StatementSyntax statement)
+    private static ExpressionSyntax PreserveLineCount(ExpressionSyntax replacement, ExpressionSyntax original)
+    {
+        ExpressionSyntax styled = replacement.WithTriviaFrom(original);
+        int total_eol = 0;
+        foreach (SyntaxTrivia t in original.DescendantTrivia())
+        {
+            if (t.IsKind(SyntaxKind.EndOfLineTrivia))
+                total_eol++;
+        }
+        int outer_eol = 0;
+        foreach (SyntaxTrivia t in original.GetLeadingTrivia())
+        {
+            if (t.IsKind(SyntaxKind.EndOfLineTrivia))
+                outer_eol++;
+        }
+        foreach (SyntaxTrivia t in original.GetTrailingTrivia())
+        {
+            if (t.IsKind(SyntaxKind.EndOfLineTrivia))
+                outer_eol++;
+        }
+        int internal_eol = total_eol - outer_eol;
+        if (internal_eol <= 0)
+            return styled;
+
+        SyntaxTriviaList trailing = styled.GetTrailingTrivia();
+        for (int i = 0; i < internal_eol; i++)
+            trailing = trailing.Add(SyntaxFactory.LineFeed);
+        return styled.WithTrailingTrivia(trailing);
+    }
+
+    private StatementSyntax WithCancellationCheck(StatementSyntax statement)
     {
         if (!CanBeEmbedded(statement))
             return statement;
 
-        StatementSyntax check = SyntaxFactory.ParseStatement(
-            $"{context_type}.{nameof(ScriptExecutionContext.ThrowIfCancellationRequested)}();");
+        _changed = true;
         if (statement is BlockSyntax block)
-            return block.WithStatements(block.Statements.Insert(0, check));
+        {
+            SyntaxTriviaList open_trailing = block.OpenBraceToken.TrailingTrivia;
+            bool has_eol = false;
+            foreach (SyntaxTrivia t in open_trailing)
+            {
+                if (t.IsKind(SyntaxKind.EndOfLineTrivia))
+                {
+                    has_eol = true;
+                    break;
+                }
+            }
+            if (has_eol)
+            {
+                StatementSyntax check = cancellation_statement.WithTrailingTrivia(open_trailing);
+                return block
+                    .WithOpenBraceToken(block.OpenBraceToken.WithTrailingTrivia(SyntaxTriviaList.Empty))
+                    .WithStatements(block.Statements.Insert(0, check));
+            }
+            return block.WithStatements(block.Statements.Insert(0, cancellation_statement));
+        }
 
         SyntaxTriviaList leadingTrivia = statement.GetLeadingTrivia();
         return SyntaxFactory
-            .Block(check, statement.WithoutLeadingTrivia())
+            .Block(cancellation_statement, statement.WithoutLeadingTrivia())
             .WithLeadingTrivia(leadingTrivia);
     }
 
     private static bool CanBeEmbedded(StatementSyntax statement) =>
         statement is not (LocalDeclarationStatementSyntax or LocalFunctionStatementSyntax or LabeledStatementSyntax);
-
-    private static InvocationExpressionSyntax WithRuntimeMethod(
-        InvocationExpressionSyntax invocation,
-        string method)
-    {
-        ExpressionSyntax expression = SyntaxFactory.ParseExpression($"{context_type}.{method}");
-        return invocation.WithExpression(expression.WithTriviaFrom(invocation.Expression));
-    }
-
-    private static bool IsMethod(IMethodSymbol? method, string containingType, string name) =>
-        method?.Name == name &&
-        method.ContainingType.ToDisplayString() == containingType;
 }

@@ -38,17 +38,21 @@ public sealed class GameHost : IDisposable, IAsyncDisposable
         _options.Validate();
         _owns_http = http is null;
         Messages = MessageManager.CreateWithEmbeddedMap();
-        Contracts = new MessageContractCatalog(Messages.Registry, MessageContracts.All);
+        Contracts = new MessageContractCatalog(Messages.Registry, static () => MessageContracts.All);
         Http = http ?? new HttpClient { Timeout = _options.HttpTimeout };
         try
         {
             if (_owns_http)
                 Http.DefaultRequestHeaders.UserAgent.ParseAdd("QX");
             Extension = new GEarthExtension(_options.GEarth, Messages);
-            Extension.Connected += _ => Volatile.Write(ref _session_established, true);
             Game = new GameState(new GameData(Http, _options.GameDataCachePath));
             Game.Attach(Extension);
             application_runtime = new GameApi(Extension, Game, Contracts);
+            Extension.Connected += _ =>
+            {
+                Volatile.Write(ref _session_established, true);
+                application_runtime.EnsureInitialized();
+            };
             application_runtime.ObserverFailed += error => Diag.Error(error.ToString(), "application");
             Api = application_runtime;
             Queries = new GameQueries(

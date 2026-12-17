@@ -125,6 +125,9 @@ public sealed class ScriptExecutionService(
         RunMarker marker,
         CancellationToken cancellation_token)
     {
+        const int maxOutputChars = 2_000_000;
+        const int trimOutputTarget = 1_500_000;
+        const int maxErrors = 1000;
         var output = new StringBuilder();
         var errors = new List<ScriptExecutionError>();
         var cancellation_observers = new List<Task>();
@@ -136,6 +139,7 @@ public sealed class ScriptExecutionService(
         using var run_source = new CancellationTokenSource();
 
         ScriptGlobals? globals = null;
+        ScriptProgram? program = null;
         ScriptRunState state = ScriptRunState.Compiling;
         string stage = "catalog";
         int background_faulted = 0;
@@ -215,6 +219,14 @@ public sealed class ScriptExecutionService(
                 if (Volatile.Read(ref callbacks_closed) != 0)
                     return;
                 output.AppendLine(message);
+                if (output.Length > maxOutputChars)
+                {
+                    int remove = output.Length - trimOutputTarget;
+                    int cut = remove;
+                    while (cut < output.Length && output[cut] != '\n')
+                        cut++;
+                    output.Remove(0, Math.Min(output.Length, cut + 1));
+                }
             }
             try
             {
@@ -232,7 +244,8 @@ public sealed class ScriptExecutionService(
             {
                 if (Volatile.Read(ref callbacks_closed) != 0)
                     return;
-                errors.Add(error);
+                if (errors.Count < maxErrors)
+                    errors.Add(error);
             }
             if (Volatile.Read(ref callbacks_closed) != 0)
                 return;
@@ -286,7 +299,7 @@ public sealed class ScriptExecutionService(
             if (request.WaitForCatalog)
                 await extension.WaitForCatalogBuildAsync(run_source.Token).ConfigureAwait(false);
             stage = "compile";
-            ScriptProgram program = await Task.Run(
+            program = await Task.Run(
                 () => ScriptEngine.Prepare(request.Code, request.FileName, scriptsDirectory, extension.Messages),
                 run_source.Token).ConfigureAwait(false);
 
@@ -298,9 +311,12 @@ public sealed class ScriptExecutionService(
                     AddError(ScriptExecutionError.FromDiagnostic(diagnostic, request.FileName));
             }
 
+            bool hasCompileErrors = program.HasErrors;
+            program.ReleaseDiagnostics();
+
             lock (errors)
             {
-                if (program.HasErrors || errors.Count > 0)
+                if (hasCompileErrors || errors.Count > 0)
                     state = ScriptRunState.Faulted;
             }
 
@@ -484,6 +500,7 @@ public sealed class ScriptExecutionService(
             {
                 lock (errors)
                     Interlocked.Exchange(ref callbacks_closed, 1);
+                program?.Dispose();
                 timeout_source.Dispose();
             }
         }

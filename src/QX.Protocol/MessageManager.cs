@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Qx.Protocol;
 
 namespace Qx.Protocol;
@@ -14,6 +15,9 @@ public sealed class MessageManager : IMessageResolver
     private readonly object _session_catalog_sync = new();
     private SessionCatalogState? _session_catalog;
     private long _session_catalog_generation;
+    private ParserContext? _cached_context;
+    private MessageWireProfile _cached_context_profile;
+    private ConcurrentDictionary<MessageKey, IReadOnlyList<Header>> _key_cache = new();
 
     /// <summary>Initializes a new instance of the <see cref="MessageManager"/> class over a message registry.</summary>
     /// <param name="registry">The message registry.</param>
@@ -46,6 +50,7 @@ public sealed class MessageManager : IMessageResolver
         {
             long generation = ++_session_catalog_generation;
             Volatile.Write(ref _session_catalog, new SessionCatalogState(generation, binding));
+            InvalidateCaches();
             return new SessionCatalogLease(generation);
         }
     }
@@ -61,21 +66,22 @@ public sealed class MessageManager : IMessageResolver
             if (lease.IsEmpty || current is null || current.Generation != lease.Value)
                 return false;
             Volatile.Write(ref _session_catalog, null);
+            InvalidateCaches();
             return true;
         }
     }
 
-    /// <summary>Registers a verified catalog of a client build as the default catalog.</summary>
-    /// <remarks>
-    /// The catalog replaces the current default catalog, which name and header lookups use while no session
-    /// catalog is bound.
-    /// </remarks>
-    /// <param name="catalog">The catalog.</param>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="catalog"/> is <see langword="null"/>.</exception>
     public void LoadVerifiedFallbackCatalog(MessageCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         Volatile.Write(ref _default_catalog, catalog);
+        InvalidateCaches();
+    }
+
+    private void InvalidateCaches()
+    {
+        Volatile.Write(ref _cached_context, null);
+        Volatile.Write(ref _key_cache, new ConcurrentDictionary<MessageKey, IReadOnlyList<Header>>());
     }
 
     /// <summary>Gets whether a catalog is available.</summary>
@@ -103,13 +109,17 @@ public sealed class MessageManager : IMessageResolver
         return Volatile.Read(ref _default_catalog)?.WireProfile ?? default;
     }
 
-    /// <summary>Gets the parser context of the active session.</summary>
-    /// <remarks>
-    /// The context carries this manager and the wire profile from <see cref="GetWireProfile"/>, so parsers and
-    /// composers whose layout differs between client builds use the layout of the connected build.
-    /// </remarks>
-    /// <returns>A new parser context.</returns>
-    public ParserContext GetParserContext() => new(this, GetWireProfile());
+    public ParserContext GetParserContext()
+    {
+        MessageWireProfile profile = GetWireProfile();
+        ParserContext? cached = Volatile.Read(ref _cached_context);
+        if (cached is not null && _cached_context_profile.Equals(profile))
+            return cached;
+        var next = new ParserContext(this, profile);
+        _cached_context_profile = profile;
+        Volatile.Write(ref _cached_context, next);
+        return next;
+    }
 
     /// <summary>Creates an empty packet for the active session.</summary>
     /// <remarks>
@@ -143,20 +153,21 @@ public sealed class MessageManager : IMessageResolver
         return false;
     }
 
-    /// <summary>Tries to get every header that a message key resolves to.</summary>
-    /// <remarks>
-    /// Only keys declared with <c>k:</c> in the registry resolve. Header IDs whose catalog name is one of the
-    /// key's names are preferred, and IDs whose catalog name belongs to another declared key are left out.
-    /// </remarks>
-    /// <param name="key">The message key.</param>
-    /// <param name="headers">The headers, or an empty list when none can be resolved.</param>
-    /// <returns><see langword="true"/> if at least one header was resolved; otherwise, <see langword="false"/>.</returns>
     public bool TryGetHeaders(MessageKey key, out IReadOnlyList<Header> headers)
     {
         headers = [];
+        if (!HasCatalog())
+            return false;
+
+        ConcurrentDictionary<MessageKey, IReadOnlyList<Header>> cache = Volatile.Read(ref _key_cache);
+        if (cache.TryGetValue(key, out IReadOnlyList<Header>? cached))
+        {
+            headers = cached;
+            return cached.Count > 0;
+        }
+
         if (!_registry.TryGet(key, out MessageDescriptor descriptor) ||
-            !descriptor.HasExplicitKey ||
-            !HasCatalog())
+            !descriptor.HasExplicitKey)
         {
             return false;
         }
@@ -199,8 +210,12 @@ public sealed class MessageManager : IMessageResolver
         IReadOnlyList<short> resolved = primary_values.Count == 0
             ? fallback_values
             : primary_values;
-        headers = resolved.Select(value => new Header(descriptor.Direction, value)).ToArray();
-        return headers.Count > 0;
+        Header[] result = resolved.Count == 0 ? [] : new Header[resolved.Count];
+        for (int i = 0; i < resolved.Count; i++)
+            result[i] = new Header(descriptor.Direction, resolved[i]);
+        cache.TryAdd(key, result);
+        headers = result;
+        return result.Length > 0;
     }
 
     /// <summary>Tries to get the header of a message identifier.</summary>

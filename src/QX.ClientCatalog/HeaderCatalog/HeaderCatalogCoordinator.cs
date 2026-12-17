@@ -376,16 +376,21 @@ public sealed class HeaderCatalogCoordinator : IAsyncDisposable, IMessageCatalog
                 normalized_path,
                 cancellation_token).ConfigureAwait(false);
             source_sha256 = preparation.SourceSha256;
+            (long beforeLength, long beforeTicks) = FileStamp(preparation.SourcePath);
             HeaderCatalogCacheResult? result = await _store.TryGetAsync(
                 preparation.Key,
                 cancellation_token).ConfigureAwait(false);
             if (result is null)
                 return preparation;
 
-            string current_source = await HashFileAsync(
-                preparation.SourcePath,
-                cancellation_token).ConfigureAwait(false);
-            RequireSameSource(preparation.SourceSha256, current_source);
+            (long afterLength, long afterTicks) = FileStamp(preparation.SourcePath);
+            if (beforeLength != afterLength || beforeTicks != afterTicks)
+            {
+                string current_source = await HashFileAsync(
+                    preparation.SourcePath,
+                    cancellation_token).ConfigureAwait(false);
+                RequireSameSource(preparation.SourceSha256, current_source);
+            }
             cancellation_token.ThrowIfCancellationRequested();
             PublishPrepared(new PreparedHeaderCatalog(
                 candidate,
@@ -431,7 +436,8 @@ public sealed class HeaderCatalogCoordinator : IAsyncDisposable, IMessageCatalog
             candidate,
             normalized_path,
             HeaderCatalogPreparationStage.Hashing));
-        string source_sha256 = await HashFileAsync(source_path, cancellation_token).ConfigureAwait(false);
+        string source_sha256 = TryExtractKnownSha256(candidate)
+            ?? await HashFileAsync(source_path, cancellation_token).ConfigureAwait(false);
         var provenance = new HeaderCatalogProvenance(
             candidate.Version,
             candidate.Source,
@@ -453,6 +459,31 @@ public sealed class HeaderCatalogCoordinator : IAsyncDisposable, IMessageCatalog
             source_path,
             source_sha256,
             key);
+    }
+
+    static (long Length, long Ticks) FileStamp(string path)
+    {
+        var info = new FileInfo(path);
+        return info.Exists ? (info.Length, info.LastWriteTimeUtc.Ticks) : (-1, -1);
+    }
+
+    static string? TryExtractKnownSha256(InstalledClientCandidate candidate)
+    {
+        if (candidate.Files.Count != 1 || string.IsNullOrEmpty(candidate.ContentRevision))
+            return null;
+        const string marker = ":flash:";
+        int idx = candidate.ContentRevision.LastIndexOf(marker, StringComparison.Ordinal);
+        if (idx < 0)
+            return null;
+        string hash = candidate.ContentRevision[(idx + marker.Length)..];
+        if (hash.Length != 64)
+            return null;
+        foreach (char ch in hash)
+        {
+            if (!Uri.IsHexDigit(ch))
+                return null;
+        }
+        return hash.ToLowerInvariant();
     }
 
     async Task PrepareAsync(

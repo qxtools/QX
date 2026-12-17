@@ -18,10 +18,10 @@ public sealed record MessageCatalogHeader(MessageDirection Direction, int Id, st
 public sealed class MessageCatalog
 {
     private readonly object _sync = new();
-    private readonly Dictionary<(MessageDirection, string), List<short>> _forward = new();
-    private readonly Dictionary<(MessageDirection, string), IReadOnlyList<short>> _forward_views = new();
+    private readonly Dictionary<(MessageDirection, string), List<short>> _forward = new(DirectionNameComparer.Instance);
+    private readonly Dictionary<(MessageDirection, string), IReadOnlyList<short>> _forward_views = new(DirectionNameComparer.Instance);
     private readonly Dictionary<(MessageDirection, short), string> _reverse = new();
-    private bool _read_only;
+    private volatile bool _read_only;
 
     /// <summary>Gets the number of distinct message names, counted per direction.</summary>
     public int Count
@@ -78,6 +78,8 @@ public sealed class MessageCatalog
     {
         get
         {
+            if (_read_only)
+                return _wire_profile;
             lock (_sync)
                 return _wire_profile;
         }
@@ -185,16 +187,21 @@ public sealed class MessageCatalog
         return false;
     }
 
-    /// <summary>Tries to get every header ID mapped to a message name.</summary>
-    /// <param name="direction">The direction of the message.</param>
-    /// <param name="name">The message name, matched without regard to case.</param>
-    /// <param name="ids">The header IDs in the order they were mapped, or an empty list when the name is not mapped.</param>
-    /// <returns><see langword="true"/> if the name is mapped; otherwise, <see langword="false"/>.</returns>
     public bool TryGetIds(MessageDirection direction, string name, out IReadOnlyList<short> ids)
     {
+        if (_read_only)
+        {
+            if (_forward_views.TryGetValue((direction, name), out IReadOnlyList<short>? values) && values.Count > 0)
+            {
+                ids = values;
+                return true;
+            }
+            ids = [];
+            return false;
+        }
         lock (_sync)
         {
-            if (_forward_views.TryGetValue((direction, name.ToUpperInvariant()), out IReadOnlyList<short>? values) && values.Count > 0)
+            if (_forward_views.TryGetValue((direction, name), out IReadOnlyList<short>? values) && values.Count > 0)
             {
                 ids = values;
                 return true;
@@ -204,13 +211,10 @@ public sealed class MessageCatalog
         }
     }
 
-    /// <summary>Tries to get the primary name of a header.</summary>
-    /// <param name="direction">The direction of the message.</param>
-    /// <param name="id">The header ID.</param>
-    /// <param name="name">The primary name, or <see langword="null"/> when the header is not known.</param>
-    /// <returns><see langword="true"/> if the header is known; otherwise, <see langword="false"/>.</returns>
     public bool TryGetName(MessageDirection direction, short id, out string name)
     {
+        if (_read_only)
+            return _reverse.TryGetValue((direction, id), out name!);
         lock (_sync)
             return _reverse.TryGetValue((direction, id), out name!);
     }
@@ -259,7 +263,7 @@ public sealed class MessageCatalog
 
     private void AddForward(MessageDirection direction, string name, short value)
     {
-        var key = (direction, name.ToUpperInvariant());
+        var key = (direction, name);
         if (!_forward.TryGetValue(key, out List<short>? values))
         {
             values = [];

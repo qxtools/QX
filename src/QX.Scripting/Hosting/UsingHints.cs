@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis;
 
@@ -34,7 +33,7 @@ internal static class UsingHints
     {
         var namespaces = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
         var pending = new Stack<INamespaceSymbol>();
-        pending.Push(CSharpScript.Create(string.Empty, ScriptEngine.Options, typeof(ScriptGlobals)).GetCompilation().GlobalNamespace);
+        pending.Push(ScriptEngine.TemplateCompilation.GlobalNamespace);
         while (pending.TryPop(out INamespaceSymbol? current))
         {
             foreach (INamespaceSymbol child in current.GetNamespaceMembers())

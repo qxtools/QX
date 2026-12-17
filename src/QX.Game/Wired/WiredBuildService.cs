@@ -50,8 +50,16 @@ internal sealed class WiredBuildService : IGameFeature
 
     public void Dispose()
     {
-        lifetime.Cancel();
-        progress.Dispose();
+        try
+        {
+            lifetime.Cancel();
+        }
+        finally
+        {
+            lifetime.Dispose();
+            gate.Dispose();
+            progress.Dispose();
+        }
     }
 
     private ValueTask<T> call<TRequest, T>(string id, TRequest request, CancellationToken cancellation) =>

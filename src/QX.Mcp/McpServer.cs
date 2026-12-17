@@ -27,9 +27,10 @@ public sealed class McpServer : IDisposable
     private static readonly McpToolAnnotations OpenDestructiveWrite = new(false, true, false, true);
 
     private readonly McpServerOptions _options;
-    private readonly List<McpTool> _tools;
-    private readonly IReadOnlyList<McpTool> _listed_tools;
+    private readonly Lazy<ToolCatalog> _tool_catalog;
     private McpConfig _config;
+    private List<McpTool> Tools => _tool_catalog.Value.All;
+    private IReadOnlyList<McpTool> ListedTools => _tool_catalog.Value.Listed;
     private HttpListener? _listener;
     private CancellationTokenSource? _cts;
     private long _last_request_ticks;
@@ -91,14 +92,36 @@ public sealed class McpServer : IDisposable
         _options = options;
         _port = options.Port;
         _config = config ?? (options.ConfigurationPath is { } path ? McpConfig.Load(path) : McpConfig.CreateDefault());
-        _tools = BuildTools(tools);
+        ToolCatalog built = BuildToolCatalog(tools);
+        _tool_catalog = new Lazy<ToolCatalog>(built);
+    }
+
+    public McpServer(McpServerOptions options, Func<IEnumerable<McpTool>> toolsFactory, McpConfig? config = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(toolsFactory);
+        options.Validate();
+        _options = options;
+        _port = options.Port;
+        _config = config ?? (options.ConfigurationPath is { } path ? McpConfig.Load(path) : McpConfig.CreateDefault());
+        _tool_catalog = new Lazy<ToolCatalog>(
+            () => BuildToolCatalog(toolsFactory()),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+
+    private ToolCatalog BuildToolCatalog(IEnumerable<McpTool> tools)
+    {
+        List<McpTool> built = BuildTools(tools);
         HashSet<string>? filter = _config.ToolFilter?.ToHashSet(StringComparer.Ordinal);
-        _listed_tools = _tools
+        IReadOnlyList<McpTool> listed = built
             .Where(tool => (filter?.Contains(tool.Name) ?? tool.Listed) || tool.Name is
                 "get_server_info" or "list_mcp_tools" or "describe_mcp_tool" or "read_mcp_tool" or "call_mcp_tool")
             .OrderBy(tool => tool.Name, StringComparer.Ordinal)
             .ToArray();
+        return new ToolCatalog(built, listed);
     }
+
+    private sealed record ToolCatalog(List<McpTool> All, IReadOnlyList<McpTool> Listed);
 
     /// <summary>
     /// Gets whether the last <see cref="Start"/> failed because the endpoint is already registered with
@@ -527,7 +550,7 @@ public sealed class McpServer : IDisposable
             case "tools/list":
                 return Result(id, protocol, new Dictionary<string, object?>
                 {
-                    ["tools"] = _listed_tools.Select(ToolDefinition).ToList(),
+                    ["tools"] = ListedTools.Select(ToolDefinition).ToList(),
                     ["ttlMs"] = 3600000,
                     ["cacheScope"] = "private"
                 });
@@ -561,7 +584,7 @@ public sealed class McpServer : IDisposable
         if (args.ValueKind != JsonValueKind.Undefined && args.ValueKind != JsonValueKind.Object)
             return Error(id, -32602, "Invalid params");
 
-        McpTool? tool = _tools.FirstOrDefault(t => t.Name == name);
+        McpTool? tool = Tools.FirstOrDefault(t => t.Name == name);
         if (tool is null)
             return Error(id, -32602, $"Unknown tool: {name}");
 
@@ -832,7 +855,7 @@ public sealed class McpServer : IDisposable
     }
 
     private McpTool FindTool(string name) =>
-        _tools.FirstOrDefault(tool => tool.Name == name)
+        Tools.FirstOrDefault(tool => tool.Name == name)
             ?? throw new McpToolException($"Unknown tool: {name}");
 
     private void RequireAllowed(McpTool tool)
@@ -880,7 +903,7 @@ public sealed class McpServer : IDisposable
         details["requires"] = CapabilityNames(tool.Capability);
         details["runtimeRequires"] = RuntimeCapabilityNames(tool.RuntimeCapability);
         details["allowed"] = Config.Allows(tool.Capability);
-        details["listed"] = _listed_tools.Contains(tool);
+        details["listed"] = ListedTools.Contains(tool);
         return details;
     }
 
@@ -977,8 +1000,8 @@ public sealed class McpServer : IDisposable
                     .ToArray(),
                 ["endpoint"] = $"http://127.0.0.1:{Port}/mcp",
                 ["listening"] = IsRunning,
-                ["toolCount"] = _tools.Count,
-                ["listedToolCount"] = _listed_tools.Count,
+                ["toolCount"] = Tools.Count,
+                ["listedToolCount"] = ListedTools.Count,
                 ["configPath"] = _options.ConfigurationPath,
                 ["authRequired"] = Config.RequireAuth,
                 ["capabilities"] = new Dictionary<string, object?>
@@ -996,7 +1019,7 @@ public sealed class McpServer : IDisposable
     {
         limit = Math.Clamp(limit, 1, 100);
         offset = Math.Clamp(offset, 0, MaxOffset);
-        McpTool[] matches = _tools
+        McpTool[] matches = Tools
             .Where(tool =>
                 string.IsNullOrWhiteSpace(filter) ||
                 tool.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
@@ -1024,7 +1047,7 @@ public sealed class McpServer : IDisposable
         row["requires"] = CapabilityNames(tool.Capability);
         row["runtimeRequires"] = RuntimeCapabilityNames(tool.RuntimeCapability);
         row["allowed"] = Config.Allows(tool.Capability);
-        row["listed"] = _listed_tools.Contains(tool);
+        row["listed"] = ListedTools.Contains(tool);
         row["readOnly"] = tool.Annotations.ReadOnlyHint;
         row["destructive"] = tool.Annotations.DestructiveHint;
         return row;

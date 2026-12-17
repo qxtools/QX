@@ -12,12 +12,11 @@ namespace Qx.Protocol;
 internal static class MessagesIniParser
 {
     private const string ResourceName = "Qx.Protocol.messages.ini";
+    private static readonly Lazy<MessageRegistry> embedded_registry = new(ParseEmbeddedRegistryUncached);
 
-    /// <summary>Parses the embedded <c>messages.ini</c> resource into a message registry.</summary>
-    /// <returns>The message registry.</returns>
-    /// <exception cref="InvalidOperationException">Thrown when the embedded resource is missing.</exception>
-    /// <exception cref="InvalidDataException">Thrown when the resource is malformed.</exception>
-    public static MessageRegistry ParseEmbeddedRegistry()
+    public static MessageRegistry ParseEmbeddedRegistry() => embedded_registry.Value;
+
+    private static MessageRegistry ParseEmbeddedRegistryUncached()
     {
         Assembly assembly = typeof(MessagesIniParser).Assembly;
         using Stream stream = assembly.GetManifestResourceStream(ResourceName)
@@ -124,22 +123,23 @@ internal static class MessagesIniParser
 
     private static MessageDescriptor CreateDescriptor(
         MessageDirection direction,
-        IReadOnlyList<string> names,
+        List<string> names,
         string? explicit_key,
         Dictionary<string, int> legacy_occurrences)
     {
         if (explicit_key is not null)
             return new MessageDescriptor(new MessageKey(explicit_key), direction, names, true);
 
-        string identity = string.Join(
-            "|",
-            names
-                .Select(name => name.ToUpperInvariant())
-                .Order(StringComparer.Ordinal));
+        string identity = names.Count == 1
+            ? names[0].ToUpperInvariant()
+            : string.Join(
+                "|",
+                names
+                    .Select(name => name.ToUpperInvariant())
+                    .Order(StringComparer.Ordinal));
         string scoped_identity = $"{(int)direction}|{identity}";
         int occurrence = legacy_occurrences.GetValueOrDefault(scoped_identity) + 1;
         legacy_occurrences[scoped_identity] = occurrence;
-        MessageKey key = MessageKey.Legacy(direction, scoped_identity, occurrence);
-        return new MessageDescriptor(key, direction, names, false);
+        return new MessageDescriptor(direction, names.AsReadOnly(), scoped_identity, occurrence);
     }
 }

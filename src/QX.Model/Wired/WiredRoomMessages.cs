@@ -63,14 +63,10 @@ public sealed record WiredPermissions(bool CanModify, bool CanRead) : IParserCom
 public sealed record WiredEnvironment(bool HasClickUserWired, IReadOnlyList<string>? EnabledAchievements)
     : IParserComposer<WiredEnvironment>
 {
-    /// <summary>
-    /// Gets the optional trailing integer the hotel appends after the achievement list, which the Flash client does not read,
-    /// or <see langword="null"/> when the packet ends after the list.
-    /// </summary>
     public int? FlashTrailingValue { get; init; }
+    public IReadOnlyList<string>? ExtraStrings { get; init; }
+    public bool? ExtraFlag { get; init; }
 
-    /// <summary>Parses the message from a packet.</summary>
-    /// <param name="p">The packet reader.</param>
     public static WiredEnvironment Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
@@ -88,14 +84,35 @@ public sealed record WiredEnvironment(bool HasClickUserWired, IReadOnlyList<stri
                 list[i] = p.ReadString();
             achievements = list;
         }
+        int? flashTrailing = null;
+        IReadOnlyList<string>? extraStrings = null;
+        bool? extraFlag = null;
+        if (p.Available == 4)
+        {
+            int val = p.ReadInt();
+            flashTrailing = val;
+            if (val == 0)
+                extraStrings = [];
+        }
+        else if (p.Available > 4)
+        {
+            int m = p.ReadLength();
+            var list2 = new string[m];
+            for (int i = 0; i < m; i++)
+                list2[i] = p.ReadString();
+            extraStrings = list2;
+            if (p.Available > 0)
+                extraFlag = p.ReadBool();
+        }
+        else if (p.Available != 0)
+        {
+            throw new InvalidDataException("Flash wired environment contains unexpected trailing data.");
+        }
         return new WiredEnvironment(hasClickUserWired, achievements)
         {
-            FlashTrailingValue = p.Available switch
-            {
-                0 => null,
-                4 => p.ReadInt(),
-                _ => throw new InvalidDataException("Flash wired environment requires either no trailing data or one trailing integer after the achievement list.")
-            }
+            FlashTrailingValue = flashTrailing,
+            ExtraStrings = extraStrings,
+            ExtraFlag = extraFlag
         };
     }
 
@@ -121,8 +138,18 @@ public sealed record WiredEnvironment(bool HasClickUserWired, IReadOnlyList<stri
             p.WriteLength((Length)value.EnabledAchievements.Count);
             foreach (string a in value.EnabledAchievements)
                 p.WriteString(a);
-            if (value.FlashTrailingValue is int trailing_value)
+            if (value.ExtraStrings is { } extraStrings)
+            {
+                p.WriteLength((Length)extraStrings.Count);
+                foreach (string s in extraStrings)
+                    p.WriteString(s);
+                if (value.ExtraFlag is bool flag)
+                    p.WriteBool(flag);
+            }
+            else if (value.FlashTrailingValue is int trailing_value)
+            {
                 p.WriteInt(trailing_value);
+            }
         }
     }
 }
@@ -637,30 +664,34 @@ public sealed record WiredRoomSettings(int ModifyPermissionMask, int ReadPermiss
 public sealed record WiredClickUserResponse(int Index, bool OpenMenu)
     : IParserComposer<WiredClickUserResponse>
 {
-    /// <summary>
-    /// Gets the optional trailing integer the hotel appends after the menu flag, which the Flash client does not read,
-    /// or <see langword="null"/> when the packet ends after the menu flag.
-    /// </summary>
     public int? FlashTrailingValue { get; init; }
+    public IReadOnlyList<WiredClickUserAction>? Actions { get; init; }
 
-    /// <summary>Parses the message from a packet.</summary>
-    /// <param name="p">The packet reader.</param>
     public static WiredClickUserResponse Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
-    private static WiredClickUserResponse ParseFlash(in PacketReader p) =>
-        new(p.ReadInt(), p.ReadBool())
+    private static WiredClickUserResponse ParseFlash(in PacketReader p)
+    {
+        int index = p.ReadInt();
+        bool openMenu = p.ReadBool();
+        if (p.Available == 0)
+            return new(index, openMenu);
+        int count = p.ReadInt();
+        if (count == 0 && p.Available == 0)
+            return new(index, openMenu) { FlashTrailingValue = 0, Actions = [] };
+        if (count > 0 && p.Available > 0)
         {
-            FlashTrailingValue = p.Available switch
-            {
-                0 => null,
-                4 => p.ReadInt(),
-                _ => throw new InvalidDataException("Flash wired click user response requires either no trailing data or one trailing integer.")
-            }
-        };
+            var actions = new WiredClickUserAction[count];
+            for (int i = 0; i < count; i++)
+                actions[i] = new WiredClickUserAction(p.ReadInt(), p.ReadString(), p.ReadBool());
+            if (p.Available == 0)
+                return new(index, openMenu) { FlashTrailingValue = count, Actions = actions };
+        }
+        if (p.Available == 0)
+            return new(index, openMenu) { FlashTrailingValue = count };
+        throw new InvalidDataException("Flash wired click user response contains unexpected trailing data.");
+    }
 
-    /// <summary>Composes the message into a packet.</summary>
-    /// <param name="p">The packet writer.</param>
     public void Compose(in PacketWriter p) =>
         FlashWire.Compose(this, in p, ComposeFlash);
 
@@ -668,10 +699,24 @@ public sealed record WiredClickUserResponse(int Index, bool OpenMenu)
     {
         p.WriteInt(value.Index);
         p.WriteBool(value.OpenMenu);
-        if (value.FlashTrailingValue is int trailing_value)
+        if (value.Actions is { } actions)
+        {
+            p.WriteInt(actions.Count);
+            foreach (WiredClickUserAction action in actions)
+            {
+                p.WriteInt(action.Id);
+                p.WriteString(action.Text);
+                p.WriteBool(action.Enabled);
+            }
+        }
+        else if (value.FlashTrailingValue is int trailing_value)
+        {
             p.WriteInt(trailing_value);
+        }
     }
 }
+
+public sealed record WiredClickUserAction(int Id, string Text, bool Enabled);
 
 /// <summary>Received with the outcome of a wired reward.</summary>
 /// <remarks>Received as the Flash <c>WiredRewardResult</c> message.</remarks>

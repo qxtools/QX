@@ -82,10 +82,13 @@ public readonly ref struct PacketReader(IPacket packet, ref int pos, IParserCont
         return array;
     }
 
-    /// <summary>Reads a float, which Flash sends as a string.</summary>
-    /// <returns>The value that was read, parsed with the invariant culture.</returns>
-    /// <exception cref="FormatException">Thrown when the string is not a valid number.</exception>
-    public float ReadFloat() => (float)(FloatString)ReadString();
+    public float ReadFloat()
+    {
+        ReadOnlySpan<byte> utf8 = ReadSpan((ushort)ReadShort());
+        if (float.TryParse(utf8, System.Globalization.NumberStyles.Float | System.Globalization.NumberStyles.AllowThousands, System.Globalization.CultureInfo.InvariantCulture, out float parsed))
+            return parsed;
+        return float.Parse(Encoding.GetString(utf8), System.Globalization.CultureInfo.InvariantCulture);
+    }
 
     /// <summary>Reads a 32-bit big-endian IEEE 754 float.</summary>
     /// <returns>The value that was read.</returns>

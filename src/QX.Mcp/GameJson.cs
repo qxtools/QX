@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json.Serialization;
@@ -86,9 +87,17 @@ public static class GameJson
         output_schema = OutputSchema(member.Descriptor.ResultType)
     };
 
+    private static readonly ConcurrentDictionary<string, object> input_schema_cache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<Type, object> output_schema_cache = new();
+
     public static object InputSchema(ApiDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
+        return input_schema_cache.GetOrAdd(descriptor.Id, _ => BuildInputSchema(descriptor));
+    }
+
+    private static object BuildInputSchema(ApiDescriptor descriptor)
+    {
         var properties = new Dictionary<string, object?>(StringComparer.Ordinal);
         var nullability = new NullabilityInfoContext();
         foreach (ApiParameter parameter in descriptor.Parameters)
@@ -115,7 +124,7 @@ public static class GameJson
     public static object OutputSchema(Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return SchemaFor(type, [], new NullabilityInfoContext());
+        return output_schema_cache.GetOrAdd(type, static t => SchemaFor(t, [], new NullabilityInfoContext()));
     }
 
     public static object DescribeAvailability(ApiAvailability availability)

@@ -651,13 +651,11 @@ public static class Msg
         public const string MiniMailNew = "MiniMailNew";
         /// <summary>The incoming Flash message <c>MiniMailUnreadCount</c>.</summary>
         public const string MiniMailUnreadCount = "MiniMailUnreadCount";
-        /// <summary>The incoming Flash message <c>ModerationCaution</c>.</summary>
-        public const string ModerationCaution = "ModerationCaution";
         /// <summary>The incoming Flash message <c>Moderator</c>.</summary>
         public const string Moderator = "Moderator";
         /// <summary>The incoming Flash message <c>ModeratorActionResult</c>.</summary>
         public const string ModeratorActionResult = "ModeratorActionResult";
-        /// <summary>The incoming Flash message <c>ModeratorCaution</c>.</summary>
+        /// <summary>The incoming Flash message <c>ModeratorCaution</c>, also named <c>ModerationCaution</c>.</summary>
         public const string ModeratorCaution = "ModeratorCaution";
         /// <summary>The incoming Flash message <c>ModeratorInit</c>.</summary>
         public const string ModeratorInit = "ModeratorInit";

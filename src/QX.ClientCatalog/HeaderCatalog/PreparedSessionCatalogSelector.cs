@@ -37,6 +37,8 @@ public sealed class PreparedSessionCatalogSelector : ISessionCatalogSelector
     public SessionCatalogBinding? Select(SessionCatalogRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        if (Html5CatalogLoader.TrySelect(request, _registry) is { } html5)
+            return html5;
         PreparedHeaderCatalog? selected = SelectFlash(request.HotelVersion);
         if (selected is null)
             return null;

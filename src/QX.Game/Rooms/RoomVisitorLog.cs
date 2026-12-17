@@ -43,6 +43,7 @@ public sealed class RoomVisitor(Id userId, string name)
 /// </remarks>
 public sealed class RoomVisitorLog
 {
+    private const int max_visitors = 3000;
     private readonly object _sync = new();
     private readonly Dictionary<string, RoomVisitor> _visitors = new(StringComparer.OrdinalIgnoreCase);
     private RoomManager? _room;
@@ -136,10 +137,27 @@ public sealed class RoomVisitorLog
                 }
                 changed = true;
             }
+            if (changed)
+                TrimVisitors();
         }
 
         if (changed)
             Changed?.Invoke();
+    }
+
+    private void TrimVisitors()
+    {
+        if (_visitors.Count <= max_visitors)
+            return;
+        int excess = _visitors.Count - max_visitors;
+        string[] victims = _visitors.Values
+            .OrderBy(v => v.Left is null ? 1 : 0)
+            .ThenBy(v => v.Index)
+            .Take(excess)
+            .Select(v => v.Name)
+            .ToArray();
+        foreach (string name in victims)
+            _visitors.Remove(name);
     }
 
     private void Departed(Avatar avatar)

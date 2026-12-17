@@ -7,7 +7,7 @@ namespace Qx.Game.Messages;
 /// <summary>Represents a validated set of message contracts indexed by message key.</summary>
 public sealed class MessageContractCatalog
 {
-    private readonly IReadOnlyDictionary<MessageKey, IMessageContract> _by_key;
+    private readonly Lazy<ContractIndex> _index;
 
     /// <summary>Initializes a new instance of the <see cref="MessageContractCatalog"/> class and validates every contract against the registry.</summary>
     /// <remarks>
@@ -24,36 +24,38 @@ public sealed class MessageContractCatalog
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(contracts);
-
-        var by_key = new Dictionary<MessageKey, IMessageContract>();
-        foreach (IMessageContract contract in contracts)
-        {
-            ArgumentNullException.ThrowIfNull(contract);
-            Validate(registry, contract);
-            if (!by_key.TryAdd(contract.Key, contract))
-                throw new InvalidDataException($"Message contract '{contract.Key}' is declared more than once.");
-        }
-
         Registry = registry;
-        Contracts = Array.AsReadOnly(by_key.Values.OrderBy(contract => contract.Key).ToArray());
-        _by_key = new ReadOnlyDictionary<MessageKey, IMessageContract>(by_key);
+        ContractIndex built = BuildIndex(registry, contracts);
+        _index = new Lazy<ContractIndex>(built);
+    }
+
+    public MessageContractCatalog(
+        MessageRegistry registry,
+        Func<IEnumerable<IMessageContract>> contractsFactory)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(contractsFactory);
+        Registry = registry;
+        _index = new Lazy<ContractIndex>(
+            () => BuildIndex(registry, contractsFactory()),
+            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>Gets the message registry the contracts were validated against.</summary>
     public MessageRegistry Registry { get; }
 
     /// <summary>Gets the contracts ordered by message key.</summary>
-    public IReadOnlyList<IMessageContract> Contracts { get; }
+    public IReadOnlyList<IMessageContract> Contracts => _index.Value.Contracts;
 
     /// <summary>Gets the number of contracts.</summary>
-    public int Count => Contracts.Count;
+    public int Count => _index.Value.Contracts.Count;
 
     /// <summary>Gets the contract with the specified key.</summary>
     /// <param name="key">The message key.</param>
     /// <param name="contract">The contract with the key, or <see langword="null"/> when there is none.</param>
     /// <returns><see langword="true"/> when a contract with the key exists; otherwise, <see langword="false"/>.</returns>
     public bool TryGet(MessageKey key, out IMessageContract contract) =>
-        _by_key.TryGetValue(key, out contract!);
+        _index.Value.ByKey.TryGetValue(key, out contract!);
 
     /// <summary>Gets the contract for the message with the specified direction and name.</summary>
     /// <remarks>
@@ -70,7 +72,7 @@ public sealed class MessageContractCatalog
         out IMessageContract contract)
     {
         if (Registry.TryGet(direction, name, out MessageDescriptor descriptor) &&
-            _by_key.TryGetValue(descriptor.Key, out IMessageContract? resolved))
+            _index.Value.ByKey.TryGetValue(descriptor.Key, out IMessageContract? resolved))
         {
             contract = resolved;
             return true;
@@ -88,7 +90,7 @@ public sealed class MessageContractCatalog
     public bool TryGet<T>(MessageKey key, out MessageContract<T> contract)
         where T : IParserComposer<T>
     {
-        if (_by_key.TryGetValue(key, out IMessageContract? untyped) &&
+        if (_index.Value.ByKey.TryGetValue(key, out IMessageContract? untyped) &&
             untyped is MessageContract<T> typed)
         {
             contract = typed;
@@ -98,6 +100,28 @@ public sealed class MessageContractCatalog
         contract = null!;
         return false;
     }
+
+    private static ContractIndex BuildIndex(
+        MessageRegistry registry,
+        IEnumerable<IMessageContract> contracts)
+    {
+        ArgumentNullException.ThrowIfNull(contracts);
+        var by_key = new Dictionary<MessageKey, IMessageContract>();
+        foreach (IMessageContract contract in contracts)
+        {
+            ArgumentNullException.ThrowIfNull(contract);
+            Validate(registry, contract);
+            if (!by_key.TryAdd(contract.Key, contract))
+                throw new InvalidDataException($"Message contract '{contract.Key}' is declared more than once.");
+        }
+        return new ContractIndex(
+            Array.AsReadOnly(by_key.Values.OrderBy(contract => contract.Key).ToArray()),
+            new ReadOnlyDictionary<MessageKey, IMessageContract>(by_key));
+    }
+
+    private sealed record ContractIndex(
+        IReadOnlyList<IMessageContract> Contracts,
+        IReadOnlyDictionary<MessageKey, IMessageContract> ByKey);
 
     private static void Validate(MessageRegistry registry, IMessageContract contract)
     {

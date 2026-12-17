@@ -676,10 +676,10 @@ internal sealed class InventoryManager : GameStateManager
 
     private sealed class FragmentedInventory<T>(Func<T, long> identity)
     {
-        private readonly Dictionary<long, T> entries = [];
+        private System.Collections.Immutable.ImmutableDictionary<long, T> entries = System.Collections.Immutable.ImmutableDictionary<long, T>.Empty;
         private readonly Dictionary<int, IReadOnlyList<T>> fragments = [];
         private readonly Dictionary<long, InventoryDelta<T>> deltas = [];
-        private IReadOnlyDictionary<long, T> snapshot = EmptyMap();
+        private IReadOnlyDictionary<long, T> snapshot = System.Collections.Immutable.ImmutableDictionary<long, T>.Empty;
         private long? retired_request_epoch;
         private long active_request_epoch;
         private long fragment_request_epoch;
@@ -817,10 +817,12 @@ internal sealed class InventoryManager : GameStateManager
                 return new FragmentCommit(true, false, response_epoch, load_generation);
             }
 
-            entries.Clear();
+            System.Collections.Immutable.ImmutableDictionary<long, T>.Builder builder =
+                System.Collections.Immutable.ImmutableDictionary.CreateBuilder<long, T>();
             foreach ((long key, T value) in replacement)
-                entries[key] = value;
-            PublishEntries();
+                builder[key] = value;
+            entries = builder.ToImmutable();
+            snapshot = entries;
             fragments.Clear();
             deltas.Clear();
             restart_on_index_zero = false;
@@ -837,18 +839,20 @@ internal sealed class InventoryManager : GameStateManager
         {
             var added = new List<T>();
             var updated = new List<T>();
+            System.Collections.Immutable.ImmutableDictionary<long, T> next = entries;
             foreach (T value in values)
             {
                 long key = identity(value);
-                bool exists = entries.ContainsKey(key);
-                entries[key] = value;
+                bool exists = next.ContainsKey(key);
+                next = next.SetItem(key, value);
                 if (!Loaded || Loading)
                     deltas[key] = InventoryDelta<T>.Upsert(key, value);
                 (exists ? updated : added).Add(value);
             }
             if (added.Count == 0 && updated.Count == 0)
                 return new UpsertCommit<T>(false, ReadOnly<T>([]), ReadOnly<T>([]));
-            PublishEntries();
+            entries = next;
+            snapshot = next;
             Touch();
             return new UpsertCommit<T>(true, ReadOnly(added), ReadOnly(updated));
         }
@@ -857,6 +861,7 @@ internal sealed class InventoryManager : GameStateManager
         {
             var removed = new List<T>();
             bool changed = false;
+            System.Collections.Immutable.ImmutableDictionary<long, T> next = entries;
             foreach (long key in identifiers)
             {
                 changed = true;
@@ -864,8 +869,9 @@ internal sealed class InventoryManager : GameStateManager
                 {
                     deltas[key] = InventoryDelta<T>.Remove(key);
                 }
-                if (entries.Remove(key, out T? value))
+                if (next.TryGetValue(key, out T? value))
                 {
+                    next = next.Remove(key);
                     removed.Add(value);
                     changed = true;
                 }
@@ -873,7 +879,10 @@ internal sealed class InventoryManager : GameStateManager
             if (!changed)
                 return new RemovalCommit<T>(false, ReadOnly<T>([]));
             if (removed.Count != 0)
-                PublishEntries();
+            {
+                entries = next;
+                snapshot = next;
+            }
             Touch();
             return new RemovalCommit<T>(true, ReadOnly(removed));
         }
@@ -886,8 +895,8 @@ internal sealed class InventoryManager : GameStateManager
             long key = identity(value);
             if (!entries.ContainsKey(key))
                 return false;
-            entries[key] = value;
-            PublishEntries();
+            entries = entries.SetItem(key, value);
+            snapshot = entries;
             Touch();
             return true;
         }
@@ -915,10 +924,10 @@ internal sealed class InventoryManager : GameStateManager
 
         public void Reset()
         {
-            entries.Clear();
+            entries = System.Collections.Immutable.ImmutableDictionary<long, T>.Empty;
             fragments.Clear();
             deltas.Clear();
-            snapshot = EmptyMap();
+            snapshot = entries;
             ExpectedFragments = -1;
             fragment_request_epoch = 0;
             active_request_epoch = 0;
@@ -955,12 +964,6 @@ internal sealed class InventoryManager : GameStateManager
         }
 
         private void Touch() => SnapshotRevision = checked(SnapshotRevision + 1);
-
-        private void PublishEntries() => snapshot = new ReadOnlyDictionary<long, T>(
-            new Dictionary<long, T>(entries));
-
-        private static IReadOnlyDictionary<long, T> EmptyMap() =>
-            new ReadOnlyDictionary<long, T>(new Dictionary<long, T>());
     }
 
     private readonly record struct FragmentCommit(

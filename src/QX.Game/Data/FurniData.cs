@@ -153,39 +153,65 @@ public sealed partial class FurniData
         if (root.RoomItemTypes is null && root.WallItemTypes is null)
             throw new JsonException("Furniture data contains no item collections.");
 
-        foreach (FurniTypeJson entry in root.RoomItemTypes?.FurniType ?? [])
-            data.Add(ItemType.Floor, entry);
-        foreach (FurniTypeJson entry in root.WallItemTypes?.FurniType ?? [])
-            data.Add(ItemType.Wall, entry);
+        var pool = new HashSet<string>(StringComparer.Ordinal);
+        string Intern(string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return string.Empty;
+            if (pool.TryGetValue(value, out string? existing))
+                return existing;
+            pool.Add(value);
+            return value;
+        }
+
+        List<FurniTypeJson>? floor_items = root.RoomItemTypes?.FurniType;
+        List<FurniTypeJson>? wall_items = root.WallItemTypes?.FurniType;
+        if (floor_items is not null)
+        {
+            data._floor.EnsureCapacity(floor_items.Count);
+            data._byIdentifier.EnsureCapacity(floor_items.Count + (wall_items?.Count ?? 0));
+            foreach (FurniTypeJson entry in floor_items)
+                data.Add(ItemType.Floor, entry, Intern);
+        }
+        if (wall_items is not null)
+        {
+            data._wall.EnsureCapacity(wall_items.Count);
+            foreach (FurniTypeJson entry in wall_items)
+                data.Add(ItemType.Wall, entry, Intern);
+        }
 
         return data;
     }
 
-    private void Add(ItemType type, FurniTypeJson entry)
+    private void Add(ItemType type, FurniTypeJson entry, Func<string?, string> intern)
     {
-        string identifier = entry.ClassName ?? "";
-        string[] identifierParts = identifier.Split('*', 2);
-        string className = identifierParts[0];
+        string identifier = entry.ClassName ?? string.Empty;
+        int star = identifier.IndexOf('*');
+        string className = star >= 0 ? identifier[..star] : identifier;
         int colorIndex = 0;
-        bool hasIndexedColor = identifierParts.Length == 2 &&
-            int.TryParse(identifierParts[1], out colorIndex);
+        bool hasIndexedColor = star >= 0 &&
+            int.TryParse(identifier.AsSpan(star + 1), out colorIndex);
+
+        IReadOnlyList<string> part_colors = entry.PartColors?.Colors is { Count: > 0 } colors
+            ? colors.AsReadOnly()
+            : [];
 
         var info = new FurniInfo(
             type,
             entry.Id,
             identifier,
-            entry.Name ?? "",
+            entry.Name ?? string.Empty,
             Math.Max(1, entry.XDim),
             Math.Max(1, entry.YDim),
-            entry.Category ?? "",
-            entry.FurniLine ?? "")
+            intern(entry.Category),
+            intern(entry.FurniLine))
         {
             ClassName = className,
             Revision = entry.Revision,
             DefaultDirection = entry.DefaultDirection,
-            PartColors = entry.PartColors?.Colors?.AsReadOnly() ?? [],
-            Description = entry.Description ?? "",
-            AdUrl = entry.AdUrl ?? "",
+            PartColors = part_colors,
+            Description = entry.Description ?? string.Empty,
+            AdUrl = intern(entry.AdUrl),
             OfferId = entry.OfferId,
             BuyOut = entry.Buyout,
             RentOfferId = entry.RentOfferId,
@@ -193,14 +219,14 @@ public sealed partial class FurniData
             IsBuildersClub = entry.BuildersClub,
             BuildersClubOfferId = entry.BuildersClubOfferId,
             ExcludedDynamic = entry.ExcludedDynamic,
-            CustomParams = entry.CustomParameters ?? "",
+            CustomParams = intern(entry.CustomParameters),
             SpecialType = (FurniCategory)entry.SpecialType,
             CanStandOn = entry.CanStandOn,
             CanSitOn = entry.CanSitOn,
             CanLayOn = entry.CanLayOn,
             CanPutStuffOn = entry.CanPutStuffOn,
             Height = entry.Height,
-            Environment = entry.Environment ?? "",
+            Environment = intern(entry.Environment),
             IsRare = entry.Rare,
             Tradeable = entry.Tradeable,
             Recyclable = entry.Recyclable,

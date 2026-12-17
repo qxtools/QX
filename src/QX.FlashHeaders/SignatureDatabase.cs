@@ -55,7 +55,11 @@ public sealed class SignatureDatabase
         return Create(file, source);
     }
 
-    public static SignatureDatabase LoadDefault()
+    static readonly Lazy<SignatureDatabase> DefaultInstance = new(LoadDefaultUncached);
+
+    public static SignatureDatabase LoadDefault() => DefaultInstance.Value;
+
+    static SignatureDatabase LoadDefaultUncached()
     {
         using Stream stream = typeof(SignatureDatabase).Assembly.GetManifestResourceStream(ResourceName)
             ?? throw new InvalidOperationException($"Embedded resource '{ResourceName}' was not found.");

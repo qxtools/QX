@@ -239,45 +239,55 @@ public sealed class GameData : IDisposable, IAsyncDisposable
             string texts_hash = ValueOrDefault(hashes, "external_texts", "1");
             string variables_hash = ValueOrDefault(hashes, "external_variables", "1");
 
-            Task<string> furni_request = FetchRequiredAsync(
-                operation,
-                operation.WebHost,
-                "furnidata_json",
-                furni_hash,
-                "furnidata",
-                furni_hash,
-                operation.Cancellation.Token);
-            requests.Add(furni_request);
-            Task<string> product_request = FetchRequiredAsync(
-                operation,
-                operation.WebHost,
-                "productdata_json",
-                product_hash,
-                "productdata",
-                product_hash,
-                operation.Cancellation.Token);
-            requests.Add(product_request);
-            Task<string> texts_request = FetchRequiredAsync(
-                operation,
-                operation.WebHost,
-                "external_flash_texts",
-                texts_hash,
-                "external_texts",
-                texts_hash,
-                operation.Cancellation.Token);
-            requests.Add(texts_request);
+            Task<FurniData> furni_task = Task.Run(async () =>
+            {
+                string raw = await FetchRequiredAsync(
+                    operation,
+                    operation.WebHost,
+                    "furnidata_json",
+                    furni_hash,
+                    "furnidata",
+                    furni_hash,
+                    operation.Cancellation.Token).ConfigureAwait(false);
+                return FurniData.LoadJson(raw);
+            });
+            requests.Add(furni_task);
+            Task<ProductData> product_task = Task.Run(async () =>
+            {
+                string raw = await FetchRequiredAsync(
+                    operation,
+                    operation.WebHost,
+                    "productdata_json",
+                    product_hash,
+                    "productdata",
+                    product_hash,
+                    operation.Cancellation.Token).ConfigureAwait(false);
+                return ProductData.LoadJson(raw);
+            });
+            requests.Add(product_task);
+            Task<ExternalTexts> texts_task = Task.Run(async () =>
+            {
+                string raw = await FetchRequiredAsync(
+                    operation,
+                    operation.WebHost,
+                    "external_flash_texts",
+                    texts_hash,
+                    "external_texts",
+                    texts_hash,
+                    operation.Cancellation.Token).ConfigureAwait(false);
+                return ExternalTexts.Load(raw);
+            });
+            requests.Add(texts_task);
             Task<VariableLoadResult> variables_request = LoadVariablesAsync(
                 operation,
                 variables_hash);
             requests.Add(variables_request);
 
-            await Task.WhenAll(furni_request, product_request, texts_request)
+            await Task.WhenAll(furni_task, product_task, texts_task)
                 .ConfigureAwait(false);
-            FurniData furni = FurniData.LoadJson(await furni_request.ConfigureAwait(false));
-            ProductData products = ProductData.LoadJson(
-                await product_request.ConfigureAwait(false));
-            ExternalTexts texts = ExternalTexts.Load(
-                await texts_request.ConfigureAwait(false));
+            FurniData furni = await furni_task.ConfigureAwait(false);
+            ProductData products = await product_task.ConfigureAwait(false);
+            ExternalTexts texts = await texts_task.ConfigureAwait(false);
             VariableLoadResult variables = await variables_request.ConfigureAwait(false);
             operation.Cancellation.Token.ThrowIfCancellationRequested();
 

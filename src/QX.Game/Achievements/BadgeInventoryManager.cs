@@ -949,14 +949,21 @@ public sealed class BadgeInventoryManager : GameStateManager
                 {
                     return;
                 }
+                const int maxSelectedBadgeSets = 512;
                 long selected_revision = checked(current.SelectedRevision + 1);
                 var sets = current.SelectedBadgeSets.ToList();
                 int index = sets.FindIndex(entry => entry.Value.UserId == value.UserId);
                 var entry = new BadgeSelectedState(value, selected_revision);
                 if (index < 0)
+                {
+                    if (sets.Count >= maxSelectedBadgeSets)
+                        sets.RemoveAt(0);
                     sets.Add(entry);
+                }
                 else
+                {
                     sets[index] = entry;
+                }
                 BadgeInventoryState updated = current with
                 {
                     Revision = checked(current.Revision + 1),

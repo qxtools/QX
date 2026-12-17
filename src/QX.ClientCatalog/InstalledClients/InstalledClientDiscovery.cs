@@ -160,8 +160,26 @@ internal sealed class InstalledClientDiscovery
     {
         try
         {
-            using SwfInfo swf = SwfLoader.Load(candidate.Files.Single());
-            return swf.Flash.Tags.Count > 0;
+            string path = candidate.Files.Single();
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            long length = stream.Length;
+            if (length < 8 || length > 536_870_912)
+                return false;
+            Span<byte> header = stackalloc byte[8];
+            stream.ReadExactly(header);
+            if (header[1] != (byte)'W' || header[2] != (byte)'S')
+                return false;
+            if (HarmanDecryptor.IsEncrypted(header))
+                return length >= 44;
+            byte normalized = (byte)(header[0] & ~0x20);
+            if (normalized is not ((byte)'F' or (byte)'C' or (byte)'Z'))
+                return false;
+            uint declared = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(header.Slice(4, 4));
+            if (declared < 8 || declared > 536_870_912)
+                return false;
+            if (normalized == (byte)'F' && declared != length)
+                return false;
+            return true;
         }
         catch (Exception error) when (IsCandidateError(error))
         {
