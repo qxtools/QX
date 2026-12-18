@@ -50,7 +50,7 @@ long? points = await GetVariableValue(SelfAvatar!, "points");
 
 ## Edit the display
 
-`WiredFxStyles` defines 38 styles across six categories with typed style/color/width/renderer enums.
+`WiredFxStyles` defines 41 styles across six categories with typed style/color/width/renderer enums.
 
 ```csharp
 var review = await GetWiredForm(123);
@@ -61,6 +61,6 @@ Log((await SaveWiredForm(review, form)).Success);
 ```
 
 `ApplyTo` validates choices and atomically sets defaults/dependencies, including level sub-renderers
-and segment support. Reads preserve unknown values. `StandardIcons` lists number-display icons;
-`CampaignIcons` requires the campaign setting or security permission 4.
+and segment support. Reads preserve unknown values. `StandardIcons` lists number-display icons and
+`CampaignIcons` includes the campaign and seasonal icon sets.
 `GetWiredFxStyles(category)` / `wired.fx.styles` / `application_wired_fx_styles` reads the catalog.

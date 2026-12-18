@@ -518,6 +518,11 @@ public sealed record WiredSnapshot(
     public IReadOnlyList<WiredLeaderboardDescriptor> Leaderboards { get; init; } = [];
     public IReadOnlyList<VariableLeaderboardChunkUpdate> LeaderboardChunks { get; init; } = [];
     public VariableLeaderboardReplaceSubscription? LeaderboardSubscription { get; init; }
+    public IReadOnlyList<WiredUIData> ActiveUiWindows { get; init; } = [];
+    public IReadOnlyList<WiredFurniTransparencyEntry> FurniTransparencies { get; init; } = [];
+    public IReadOnlyList<WiredFurniHighlightEntry> FurniHighlights { get; init; } = [];
+    public IReadOnlyList<WiredUserTransparencyEntry> UserTransparencies { get; init; } = [];
+    public IReadOnlyList<WiredUserHighlightEntry> UserHighlights { get; init; } = [];
 
     /// <summary>Gets the empty wired state, with generation and revision 0 and nothing received.</summary>
     public static WiredSnapshot Empty { get; } = new(
@@ -621,6 +626,19 @@ internal enum WiredStateChangeKind
     LeaderboardsReceived,
     LeaderboardChunkUpdated,
     LeaderboardSubscriptionChanged,
+    UiConfigurationOpened,
+    UiShown,
+    UiClosed,
+    UiInputResultReceived,
+    CinematicReceived,
+    FurniClickResponded,
+    TraxSoundPlayed,
+    FurniTransparencyUpdated,
+    FurniHighlightUpdated,
+    FurniVisualizationStateUpdated,
+    UserTransparencyUpdated,
+    UserHighlightUpdated,
+    UserVisualizationStateUpdated,
     Reset
 }
 
@@ -841,6 +859,7 @@ public sealed partial class WiredManager : GameStateManager
         OnIncoming(MessageContracts.Wired.Trade.Completed, OnTradeCompleted);
         OnIncoming(MessageContracts.Wired.Trade.Notification, OnTradeNotification);
         observe_overlays();
+        observe_subsystems();
     }
 
     /// <inheritdoc/>
@@ -899,6 +918,7 @@ public sealed partial class WiredManager : GameStateManager
     private void ClearState()
     {
         clear_overlays();
+        clear_subsystems();
         permissions = null;
         environment = null;
         click_settings = null;
@@ -1124,7 +1144,8 @@ public sealed partial class WiredManager : GameStateManager
         WiredStateChangeKind kind,
         object? value,
         Action mutation,
-        bool preserve_collections = false)
+        bool preserve_collections = false,
+        Action? after_publish = null)
     {
         lock (publication_sync)
         {
@@ -1140,6 +1161,7 @@ public sealed partial class WiredManager : GameStateManager
                 updated = PublishState(preserve_collections);
             }
             StateChanged?.Invoke(new WiredStateUpdate(kind, updated, value));
+            after_publish?.Invoke();
         }
     }
 
@@ -1172,7 +1194,12 @@ public sealed partial class WiredManager : GameStateManager
             LeaderboardsLoaded = leaderboards_loaded,
             Leaderboards = preserve_collections ? prev.Leaderboards : ReadOnly(leaderboards.Values.OrderBy(board => board.OverlayInstanceId)),
             LeaderboardChunks = preserve_collections ? prev.LeaderboardChunks : ReadOnly(leaderboard_chunks.Values.OrderBy(chunk => chunk.OverlayInstanceId).ThenBy(chunk => chunk.ChunkIndex)),
-            LeaderboardSubscription = leaderboard_subscription
+            LeaderboardSubscription = leaderboard_subscription,
+            ActiveUiWindows = preserve_collections ? prev.ActiveUiWindows : ReadOnly(active_ui_windows.Values.OrderBy(window => (long)window.FurniId)),
+            FurniTransparencies = preserve_collections ? prev.FurniTransparencies : ReadOnly(furni_transparencies.Values.OrderBy(entry => (long)entry.FurniId)),
+            FurniHighlights = preserve_collections ? prev.FurniHighlights : ReadOnly(furni_highlights.Values.OrderBy(entry => (long)entry.FurniId)),
+            UserTransparencies = preserve_collections ? prev.UserTransparencies : ReadOnly(user_transparencies.Values.OrderBy(entry => entry.UserIndex)),
+            UserHighlights = preserve_collections ? prev.UserHighlights : ReadOnly(user_highlights.Values.OrderBy(entry => entry.UserIndex))
         };
         Volatile.Write(ref snapshot, updated);
         return updated;

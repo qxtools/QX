@@ -833,7 +833,7 @@ public enum WiredDirectionSystemOption
     FourDirectionsOption2 = 3
 }
 
-/// <summary>Bits 0 tiles_travelled, 1 user_collisions, 2 furni_collisions, 3 position.x, 4 position.y, 5 position.altitude, 6 is_travelling; names prefixed animation.</summary>
+/// <summary>Bits 0 tiles_travelled, 1 user_collisions, 2 furni_collisions, 3 position.x, 4 position.y, 5 position.altitude, 6 is_travelling, 7 position; names prefixed animation.</summary>
 [Flags]
 public enum WiredInternalVariablesFlags
 {
@@ -852,7 +852,8 @@ public enum WiredInternalVariablesFlags
     /// <summary>Altitude.</summary>
     Altitude = 32,
     /// <summary>IsTravelling.</summary>
-    IsTravelling = 64
+    IsTravelling = 64,
+    Position = 128
 }
 
 /// <summary>0 normal start-to-target, 1 overshoot X tiles, 2 always shoot X tiles</summary>
@@ -1126,4 +1127,110 @@ public enum WiredColumn1WidthOption
     Large = 2,
     /// <summary>ExtraLarge.</summary>
     ExtraLarge = 3
+}
+
+public enum WiredGroupMembershipEventOption
+{
+    JoinsGroup = 0,
+    LeavesGroup = 1
+}
+
+public enum WiredCameraEasingOption
+{
+    Linear = 1,
+    EaseIn = 2,
+    EaseOut = 3,
+    EaseInOut = 4
+}
+
+public enum WiredCameraFxTypeOption
+{
+    Damage = 0,
+    Poison = 1,
+    Dizzy = 2,
+    Flash = 3,
+    Heal = 4,
+    Shock = 5,
+    LowHealth = 6,
+    Clear = 8,
+    Blur = 9
+}
+
+public enum WiredDarknessActionOption
+{
+    TurnOn = 0,
+    TurnOff = 1
+}
+
+public enum WiredLightShapeOption
+{
+    Circle = 0,
+    Isometric = 1,
+    IsometricAndSelectedObject = 2,
+    IsometricAndObjectsInArea = 3
+}
+
+public enum WiredLightEdgeOption
+{
+    Hard = 0,
+    Soft = 1,
+    VerySoft = 2
+}
+
+public enum WiredDarknessTransitionOption
+{
+    Fast = 0,
+    Slow = 1
+}
+
+public enum WiredSpeakerSideOption
+{
+    Left = 0,
+    Right = 1
+}
+
+[Flags]
+public enum WiredSpeechCompletionFlags
+{
+    None = 0,
+    Next = 1,
+    Timeout = 2,
+    Replaced = 4,
+    WiredClosed = 8,
+    SpeakerLeft = 16
+}
+
+public enum WiredTraxPackSourceOption
+{
+    ConfiguredPack = 0,
+    CustomTraxFurni = 1
+}
+
+public enum WiredTraxAudienceOption
+{
+    Everyone = 0,
+    CustomSelection = 1
+}
+
+public enum WiredContextMenuConditionModeOption
+{
+    Exists = 0,
+    Absent = 1,
+    Matches = 2
+}
+
+public enum WiredContextMenuUserScopeOption
+{
+    Everyone = 0,
+    SameTeam = 1,
+    Others = 2,
+    Me = 3,
+    OtherTeams = 4
+}
+
+public enum WiredContextMenuPetScopeOption
+{
+    All = 0,
+    Mine = 1,
+    Others = 2
 }

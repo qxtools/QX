@@ -77,7 +77,15 @@ public static partial class WiredFxStyles
     public static IReadOnlyList<string> StandardIcons { get; } = Array.AsReadOnly<string>(
         ["", "battery", "burning", "cash", "cooldown", "droplet", "energy", "eye", "fish", "food", "freezing", "gems", "gold", "health", "honor", "magic", "mana", "poison", "repairing", "reputation", "shield", "stamina", "star_power", "stealth", "timeleft", "upgrading", "wooden_logs"]);
 
-    /// <summary>Gets icons requiring the campaign setting or security permission 4.</summary>
+    /// <summary>Gets campaign and seasonal icons (no longer gated by wired.variablefx.campaign.icons.enabled in Build 140).</summary>
     public static IReadOnlyList<string> CampaignIcons { get; } = Array.AsReadOnly<string>(
-        ["ranch.aubergine", "ranch.carrot", "ranch.corn", "ranch.egg", "ranch.grape", "ranch.potato", "ranch.pumpkin", "ranch.sapling", "ranch.tomato", "ranch.wheat"]);
+        [
+            "ranch.aubergine", "ranch.carrot", "ranch.corn", "ranch.egg", "ranch.grape", "ranch.potato", "ranch.pumpkin", "ranch.sapling", "ranch.tomato", "ranch.wheat",
+            "xmas26.bauble_red", "xmas26.bauble_blue", "xmas26.bauble_green", "xmas26.bauble_gold", "xmas26.bell", "xmas26.candycane", "xmas26.coal", "xmas26.cookie", "xmas26.gingerbreadman",
+            "xmas26.ice_cube", "xmas26.key", "xmas26.list", "xmas26.present_green", "xmas26.present_red", "xmas26.present_blue", "xmas26.present_purple", "xmas26.present_pink",
+            "xmas26.present_orange", "xmas26.present_gold", "xmas26.santahat", "xmas26.snowball", "xmas26.stocking", "xmas26.ticket_red", "xmas26.ticket_blue", "xmas26.ticket_orange",
+            "xmas26.ticket_green", "xmas26.tree"
+        ]);
+
+    public static IReadOnlyList<string> AllIcons { get; } = Array.AsReadOnly(StandardIcons.Concat(CampaignIcons).ToArray());
 }

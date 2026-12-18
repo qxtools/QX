@@ -40,7 +40,12 @@ internal static partial class WiredFormKnowledge
             (26, "Starts a stack when a Wired transaction fails."),
             (28, "Starts a stack when the room's Wired system initializes."),
             (29, "Starts a stack when a selected WIRED Link endpoint receives a message."),
-            (30, "Starts a stack when a selected WIRED Link endpoint receives a dataframe and binds its configured fields."));
+            (30, "Starts a stack when a selected WIRED Link endpoint receives a dataframe and binds its configured fields."),
+            (31, "Starts a stack when a user joins or leaves the room's group or a selected group."),
+            (32, "Starts a stack when a user closes a selected Wired UI window."),
+            (33, "Starts a stack when a user sends one of the configured input paths from a selected Wired UI."),
+            (34, "Starts a stack when a user skips Wired camera control."),
+            (35, "Starts a stack when a user clicks a configured Wired context menu button on furniture or a user."));
 
         add(WiredFormCategory.Action,
             (0, "Advances or reverses the state of selected furniture."),
@@ -101,7 +106,28 @@ internal static partial class WiredFormKnowledge
             (61, "Changes transparency and click-through behavior for the selected entities and viewers."),
             (62, "Changes the highlight style, color and animation for the selected entities and viewers."),
             (63, "Sends trigger text or a configured message through selected WIRED Link endpoints."),
-            (64, "Sends configured numeric values, variable values and text fields through selected WIRED Link endpoints."));
+            (64, "Sends configured numeric values, variable values and text fields through selected WIRED Link endpoints."),
+            (65, "Sends an invitation for a selected owned group to the targeted users."),
+            (66, "Removes targeted users from a selected owned group and optionally cancels pending invitations."),
+            (67, "Opens a selected Wired UI window for targeted users."),
+            (68, "Closes a selected Wired UI window or any window in the same Window Group for targeted users."),
+            (70, "Stops Wired camera control for affected users and optionally clears non-camera-control camera effects."),
+            (71, "Shakes affected users' camera view for the configured duration and pixel strength."),
+            (72, "Moves affected users' controlled camera to a target furniture item or user using the configured easing."),
+            (73, "Makes affected users' controlled camera follow a target furniture item or user."),
+            (74, "Zooms affected users' camera to the configured zoom level over the configured duration."),
+            (75, "Applies or clears a screen camera effect for affected users."),
+            (76, "Takes Wired camera control for affected users with the configured user permissions and initial zoom."),
+            (77, "Makes a selected pet walk to destination furniture."),
+            (78, "Makes targeted users walk to destination furniture while their camera is controlled by Wired."),
+            (79, "Turns room darkness and a spotlight overlay on or off for affected users."),
+            (80, "Displays cinematic dialogue from furniture or user speakers and optionally updates a user variable on dismissal."),
+            (81, "Moves selected furniture toward a target furniture item or user using Habbo pathfinding."),
+            (82, "Restricts who can see the triggering speech message and colors its indicator without action delay."),
+            (83, "Applies an available avatar effect or effect from selected effect furniture to targeted users."),
+            (84, "Applies any numeric avatar effect ID directly in sandbox mode, or removes the active Wired effect with 0."),
+            (85, "Plays a Trax sound sample from a room Trax pack or custom Trax furniture for the chosen audience."),
+            (86, "Closes active cinematic speech from selected furniture or user speakers for affected users."));
 
         add(WiredFormCategory.Condition,
             (0, "Compares selected furniture with the enabled components of a saved snapshot."),
@@ -136,7 +162,10 @@ internal static partial class WiredFormKnowledge
             (43, "Compares the age of a variable against the configured rule."),
             (44, "Checks a user's level against the configured rule."),
             (45, "Checks how many items a selected chest contains."),
-            (46, "Checks whether selected chests contain specified furniture types."));
+            (46, "Checks whether selected chests contain specified furniture types."),
+            (47, "Checks whether a selected Wired UI window (or one in the same Window Group) is open for targeted users, including the negative variant."),
+            (48, "Checks whether targeted users' cameras are currently controlled by Wired, including the negative variant."),
+            (49, "Checks whether targeted users currently wear the selected avatar effect or effect from selected furniture, including the negative variant."));
 
         add(WiredFormCategory.Selector,
             (0, "Selects furniture matching configured furniture types."),
@@ -197,7 +226,8 @@ internal static partial class WiredFormKnowledge
             (2000, "Configures a global text placeholder."),
             (2001, "Configures achievement-related variable behavior."),
             (2002, "Configures Web API access to supported variables."),
-            (2003, "Selects whether incoming messages and dataframes are displayed for the chosen WIRED Link endpoints."));
+            (2003, "Selects whether incoming messages and dataframes are displayed for the chosen WIRED Link endpoints."),
+            (2004, "Defines a custom context menu button for furniture or users with restrictions and up to three visibility and three enable variable predicates."));
 
         add(WiredFormCategory.Variable,
             (0, "Defines a variable whose holders are furniture items."),

@@ -42,6 +42,12 @@ public sealed class WiredAvatarSaysSomethingTriggerForm : WiredForm
 public sealed class WiredWalksOnFurnitureTriggerForm : WiredForm
 {
     internal WiredWalksOnFurnitureTriggerForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool TriggerOnEachStep
+    {
+        get => GetField("trigger_on_each_step").Boolean.GetValueOrDefault();
+        set => SetField("trigger_on_each_step", new(Boolean: value));
+    }
 }
 
 /// <summary>Typed settings for WalksOffFurniture (trigger code 2).</summary>
@@ -477,7 +483,7 @@ public sealed class WiredChatActionForm : WiredForm
 {
     internal WiredChatActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
 
-    /// <summary>Gets or sets message. String, UI maximum 200 characters and 8 lines</summary>
+    /// <summary>Gets or sets message. String, UI maximum 400 characters and 8 lines</summary>
     /// <remarks>Client label: wiredfurni.params.message. None</remarks>
     public string Message
     {
@@ -781,7 +787,7 @@ public sealed class WiredBotTalkActionForm : WiredForm
         set => SetField("bot_name", new(Text: value));
     }
 
-    /// <summary>Gets or sets message. Maximum 200 characters and 8 lines</summary>
+    /// <summary>Gets or sets message. Maximum 400 characters and 8 lines</summary>
     /// <remarks>Client label: wiredfurni.params.message. None</remarks>
     public string Message
     {
@@ -891,7 +897,7 @@ public sealed class WiredBotTalkDirectToAvtrActionForm : WiredForm
         set => SetField("bot_name", new(Text: value));
     }
 
-    /// <summary>Gets or sets message. Maximum 200 characters and 8 lines</summary>
+    /// <summary>Gets or sets message. Maximum 400 characters and 8 lines</summary>
     /// <remarks>Client label: wiredfurni.params.message. None</remarks>
     public string Message
     {
@@ -1462,7 +1468,7 @@ public sealed class WiredInitiateTransactionActionForm : WiredForm
         set => SetField("transaction_mode", new(Integer: (int)value));
     }
 
-    /// <summary>Gets or sets multiplier. 2..500</summary>
+    /// <summary>Gets or sets multiplier. 1..500</summary>
     /// <remarks>Client label: wiredfurni.params.contract.multiplier_selection. Section disabled in normal mode; caption changes to auto-multiplier limit for mode 2</remarks>
     public int Multiplier
     {
@@ -6493,5 +6499,1104 @@ public sealed class WiredVariableLeaderboardAddonForm : WiredForm
     {
         get => GetField("display_name_10").Text!;
         set => SetField("display_name_10", new(Text: value));
+    }
+}
+
+public sealed class WiredGroupMembershipChangedTriggerForm : WiredForm
+{
+    internal WiredGroupMembershipChangedTriggerForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public WiredGroupMembershipEventOption EventType
+    {
+        get => (WiredGroupMembershipEventOption)GetField("event_type").Integer.GetValueOrDefault();
+        set => SetField("event_type", new(Integer: (int)value));
+    }
+
+    public string GroupId
+    {
+        get => GetField("group_id").Text!;
+        set => SetField("group_id", new(Text: value));
+    }
+}
+
+public sealed class WiredUiClosedTriggerForm : WiredForm
+{
+    internal WiredUiClosedTriggerForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+}
+
+public sealed class WiredUiInputReceivedTriggerForm : WiredForm
+{
+    internal WiredUiInputReceivedTriggerForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public string InputPaths
+    {
+        get => GetField("input_paths").Text!;
+        set => SetField("input_paths", new(Text: value));
+    }
+
+    public IReadOnlyList<string> GetInputPaths() =>
+        string.IsNullOrEmpty(InputPaths) ? [] : Array.AsReadOnly(InputPaths.Split('\t'));
+
+    public void SetInputPaths(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        if (paths.Count > 10)
+            throw new ArgumentException("At most 10 input paths are allowed.", nameof(paths));
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string path in paths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || path.Contains('\t'))
+                throw new ArgumentException("Each input path must be non-empty and cannot contain tabs.", nameof(paths));
+            if (!seen.Add(path))
+                throw new ArgumentException($"Duplicate input path '{path}'.", nameof(paths));
+        }
+        InputPaths = string.Join('\t', paths);
+    }
+}
+
+public sealed class WiredSkipCameraControlTriggerForm : WiredForm
+{
+    internal WiredSkipCameraControlTriggerForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+}
+
+public sealed class WiredClickContextMenuTriggerForm : WiredForm
+{
+    internal WiredClickContextMenuTriggerForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public WiredSourceDomain SourceType
+    {
+        get => (WiredSourceDomain)GetField("source_type").Integer.GetValueOrDefault();
+        set => SetField("source_type", new(Integer: (int)value));
+    }
+
+    public string ButtonId
+    {
+        get => GetField("button_id").Text!;
+        set => SetField("button_id", new(Text: value));
+    }
+}
+
+public sealed class WiredInviteToGroupActionForm : WiredForm
+{
+    internal WiredInviteToGroupActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int GroupId
+    {
+        get => GetField("group_id").Integer.GetValueOrDefault();
+        set => SetField("group_id", new(Integer: value));
+    }
+}
+
+public sealed class WiredRemoveFromGroupActionForm : WiredForm
+{
+    internal WiredRemoveFromGroupActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int GroupId
+    {
+        get => GetField("group_id").Integer.GetValueOrDefault();
+        set => SetField("group_id", new(Integer: value));
+    }
+
+    public bool CancelInvitation
+    {
+        get => GetField("cancel_invitation").Boolean.GetValueOrDefault();
+        set => SetField("cancel_invitation", new(Boolean: value));
+    }
+}
+
+public sealed class WiredOpenUiActionForm : WiredForm
+{
+    internal WiredOpenUiActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool CloseExistingWindow
+    {
+        get => GetField("close_existing_window").Boolean.GetValueOrDefault();
+        set => SetField("close_existing_window", new(Boolean: value));
+    }
+}
+
+public sealed class WiredCloseUiActionForm : WiredForm
+{
+    internal WiredCloseUiActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool CloseSameWindowGroup
+    {
+        get => GetField("close_same_window_group").Boolean.GetValueOrDefault();
+        set => SetField("close_same_window_group", new(Boolean: value));
+    }
+}
+
+public sealed class WiredStopCameraControlActionForm : WiredForm
+{
+    internal WiredStopCameraControlActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int ZoomBackDurationMilliseconds
+    {
+        get => GetField("zoom_back_duration_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("zoom_back_duration_milliseconds", new(Integer: value));
+    }
+
+    public bool StopCameraEffects
+    {
+        get => GetField("stop_camera_effects").Boolean.GetValueOrDefault();
+        set => SetField("stop_camera_effects", new(Boolean: value));
+    }
+}
+
+public sealed class WiredCameraShakeActionForm : WiredForm
+{
+    internal WiredCameraShakeActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int DurationMilliseconds
+    {
+        get => GetField("duration_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("duration_milliseconds", new(Integer: value));
+    }
+
+    public int Strength
+    {
+        get => GetField("strength").Integer.GetValueOrDefault();
+        set => SetField("strength", new(Integer: value));
+    }
+}
+
+public sealed class WiredMoveCameraActionForm : WiredForm
+{
+    internal WiredMoveCameraActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int DurationMilliseconds
+    {
+        get => GetField("duration_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("duration_milliseconds", new(Integer: value));
+    }
+
+    public WiredCameraEasingOption Easing
+    {
+        get => (WiredCameraEasingOption)GetField("easing").Integer.GetValueOrDefault();
+        set => SetField("easing", new(Integer: (int)value));
+    }
+
+    public bool TargetUsers
+    {
+        get => GetField("target_users").Boolean.GetValueOrDefault();
+        set => SetField("target_users", new(Boolean: value));
+    }
+}
+
+public sealed class WiredCameraFollowObjectActionForm : WiredForm
+{
+    internal WiredCameraFollowObjectActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool TargetUsers
+    {
+        get => GetField("target_users").Boolean.GetValueOrDefault();
+        set => SetField("target_users", new(Boolean: value));
+    }
+}
+
+public sealed class WiredZoomCameraActionForm : WiredForm
+{
+    internal WiredZoomCameraActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int DurationMilliseconds
+    {
+        get => GetField("duration_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("duration_milliseconds", new(Integer: value));
+    }
+
+    public int ZoomLevel
+    {
+        get => GetField("zoom_level").Integer.GetValueOrDefault();
+        set => SetField("zoom_level", new(Integer: value));
+    }
+}
+
+public sealed class WiredCameraFxActionForm : WiredForm
+{
+    internal WiredCameraFxActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public WiredCameraFxTypeOption EffectType
+    {
+        get => (WiredCameraFxTypeOption)GetField("effect_type").Integer.GetValueOrDefault();
+        set => SetField("effect_type", new(Integer: (int)value));
+    }
+
+    public int DurationMilliseconds
+    {
+        get => GetField("duration_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("duration_milliseconds", new(Integer: value));
+    }
+
+    public int Strength
+    {
+        get => GetField("strength").Integer.GetValueOrDefault();
+        set => SetField("strength", new(Integer: value));
+    }
+
+    public bool AddCameraShake
+    {
+        get => GetField("add_camera_shake").Boolean.GetValueOrDefault();
+        set => SetField("add_camera_shake", new(Boolean: value));
+    }
+}
+
+public sealed class WiredControlUserCameraActionForm : WiredForm
+{
+    internal WiredControlUserCameraActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool AllowWalking
+    {
+        get => GetField("allow_walking").Boolean.GetValueOrDefault();
+        set => SetField("allow_walking", new(Boolean: value));
+    }
+
+    public bool AllowChat
+    {
+        get => GetField("allow_chat").Boolean.GetValueOrDefault();
+        set => SetField("allow_chat", new(Boolean: value));
+    }
+
+    public bool AllowZoom
+    {
+        get => GetField("allow_zoom").Boolean.GetValueOrDefault();
+        set => SetField("allow_zoom", new(Boolean: value));
+    }
+
+    public int InitialZoom
+    {
+        get => GetField("initial_zoom").Integer.GetValueOrDefault();
+        set => SetField("initial_zoom", new(Integer: value));
+    }
+
+    public int ZoomDurationMilliseconds
+    {
+        get => GetField("zoom_duration_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("zoom_duration_milliseconds", new(Integer: value));
+    }
+
+    public bool AllowFurnitureInteraction
+    {
+        get => GetField("allow_furniture_interaction").Boolean.GetValueOrDefault();
+        set => SetField("allow_furniture_interaction", new(Boolean: value));
+    }
+
+    public bool AllowSkip
+    {
+        get => GetField("allow_skip").Boolean.GetValueOrDefault();
+        set => SetField("allow_skip", new(Boolean: value));
+    }
+
+    public bool KeepRoomSpeechVisible
+    {
+        get => GetField("keep_room_speech_visible").Boolean.GetValueOrDefault();
+        set => SetField("keep_room_speech_visible", new(Boolean: value));
+    }
+
+    public bool AllowClickingUsers
+    {
+        get => GetField("allow_clicking_users").Boolean.GetValueOrDefault();
+        set => SetField("allow_clicking_users", new(Boolean: value));
+    }
+
+    public bool AllowClickingFurni
+    {
+        get => GetField("allow_clicking_furni").Boolean.GetValueOrDefault();
+        set => SetField("allow_clicking_furni", new(Boolean: value));
+    }
+}
+
+public sealed class WiredPetMoveActionForm : WiredForm
+{
+    internal WiredPetMoveActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public string PetName
+    {
+        get => GetField("pet_name").Text!;
+        set => SetField("pet_name", new(Text: value));
+    }
+}
+
+public sealed class WiredUserWalkToFurniActionForm : WiredForm
+{
+    internal WiredUserWalkToFurniActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+}
+
+public sealed class WiredDarknessAndSpotlightActionForm : WiredForm
+{
+    internal WiredDarknessAndSpotlightActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public WiredDarknessActionOption Action
+    {
+        get => (WiredDarknessActionOption)GetField("action").Integer.GetValueOrDefault();
+        set => SetField("action", new(Integer: (int)value));
+    }
+
+    public WiredValueSource DarknessKind
+    {
+        get => (WiredValueSource)GetField("darkness_kind").Integer.GetValueOrDefault();
+        set => SetField("darkness_kind", new(Integer: (int)value));
+    }
+
+    public int Darkness
+    {
+        get => GetField("darkness").Integer.GetValueOrDefault();
+        set => SetField("darkness", new(Integer: value));
+    }
+
+    public WiredSourceDomain DarknessTarget
+    {
+        get => (WiredSourceDomain)GetField("darkness_target").Integer.GetValueOrDefault();
+        set => SetField("darkness_target", new(Integer: (int)value));
+    }
+
+    public WiredValueSource RadiusKind
+    {
+        get => (WiredValueSource)GetField("radius_kind").Integer.GetValueOrDefault();
+        set => SetField("radius_kind", new(Integer: (int)value));
+    }
+
+    public int Radius
+    {
+        get => GetField("radius").Integer.GetValueOrDefault();
+        set => SetField("radius", new(Integer: value));
+    }
+
+    public WiredSourceDomain RadiusTarget
+    {
+        get => (WiredSourceDomain)GetField("radius_target").Integer.GetValueOrDefault();
+        set => SetField("radius_target", new(Integer: (int)value));
+    }
+
+    public WiredLightShapeOption LightShape
+    {
+        get => (WiredLightShapeOption)GetField("light_shape").Integer.GetValueOrDefault();
+        set => SetField("light_shape", new(Integer: (int)value));
+    }
+
+    public WiredLightEdgeOption LightEdge
+    {
+        get => (WiredLightEdgeOption)GetField("light_edge").Integer.GetValueOrDefault();
+        set => SetField("light_edge", new(Integer: (int)value));
+    }
+
+    public WiredDarknessTransitionOption Transition
+    {
+        get => (WiredDarknessTransitionOption)GetField("transition").Integer.GetValueOrDefault();
+        set => SetField("transition", new(Integer: (int)value));
+    }
+
+    public bool TargetUsers
+    {
+        get => GetField("target_users").Boolean.GetValueOrDefault();
+        set => SetField("target_users", new(Boolean: value));
+    }
+
+    public string DarknessVariable
+    {
+        get => GetField("darkness_variable").Text!;
+        set => SetField("darkness_variable", new(Text: value));
+    }
+
+    public string RadiusVariable
+    {
+        get => GetField("radius_variable").Text!;
+        set => SetField("radius_variable", new(Text: value));
+    }
+
+    public WiredValueReference DarknessReference
+    {
+        get => ReadReference("darkness_kind", "darkness", "darkness_target", "darkness_variable");
+        set => WriteReference("darkness_kind", "darkness", "darkness_target", "darkness_variable", value);
+    }
+
+    public WiredValueReference RadiusReference
+    {
+        get => ReadReference("radius_kind", "radius", "radius_target", "radius_variable");
+        set => WriteReference("radius_kind", "radius", "radius_target", "radius_variable", value);
+    }
+}
+
+public sealed class WiredCinematicSpeechActionForm : WiredForm
+{
+    internal WiredCinematicSpeechActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool SpeakerUsers
+    {
+        get => GetField("speaker_users").Boolean.GetValueOrDefault();
+        set => SetField("speaker_users", new(Boolean: value));
+    }
+
+    public bool DisappearAfterTimeout
+    {
+        get => GetField("disappear_after_timeout").Boolean.GetValueOrDefault();
+        set => SetField("disappear_after_timeout", new(Boolean: value));
+    }
+
+    public int TimeoutMilliseconds
+    {
+        get => GetField("timeout_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("timeout_milliseconds", new(Integer: value));
+    }
+
+    public bool RevealGradually
+    {
+        get => GetField("reveal_gradually").Boolean.GetValueOrDefault();
+        set => SetField("reveal_gradually", new(Boolean: value));
+    }
+
+    public bool ShowNextButton
+    {
+        get => GetField("show_next_button").Boolean.GetValueOrDefault();
+        set => SetField("show_next_button", new(Boolean: value));
+    }
+
+    public int ShowNextAfterMilliseconds
+    {
+        get => GetField("show_next_after_milliseconds").Integer.GetValueOrDefault();
+        set => SetField("show_next_after_milliseconds", new(Integer: value));
+    }
+
+    public WiredVariableMath CompletionOperation
+    {
+        get => (WiredVariableMath)GetField("completion_operation").Integer.GetValueOrDefault();
+        set => SetField("completion_operation", new(Integer: (int)value));
+    }
+
+    public WiredValueSource CompletionOperandKind
+    {
+        get => (WiredValueSource)GetField("completion_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("completion_operand_kind", new(Integer: (int)value));
+    }
+
+    public int CompletionOperandValue
+    {
+        get => GetField("completion_operand_value").Integer.GetValueOrDefault();
+        set => SetField("completion_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain CompletionOperandTarget
+    {
+        get => (WiredSourceDomain)GetField("completion_operand_target").Integer.GetValueOrDefault();
+        set => SetField("completion_operand_target", new(Integer: (int)value));
+    }
+
+    public WiredSpeakerSideOption SpeakerSide
+    {
+        get => (WiredSpeakerSideOption)GetField("speaker_side").Integer.GetValueOrDefault();
+        set => SetField("speaker_side", new(Integer: (int)value));
+    }
+
+    public WiredSpeechCompletionFlags CompletionReasons
+    {
+        get => (WiredSpeechCompletionFlags)GetField("completion_reasons").Integer.GetValueOrDefault();
+        set => SetField("completion_reasons", new(Integer: (int)value));
+    }
+
+    public string Message
+    {
+        get => GetField("message").Text!;
+        set => SetField("message", new(Text: value));
+    }
+
+    public string CompletionVariable
+    {
+        get => GetField("completion_variable").Text!;
+        set => SetField("completion_variable", new(Text: value));
+    }
+
+    public string CompletionOperandVariable
+    {
+        get => GetField("completion_operand_variable").Text!;
+        set => SetField("completion_operand_variable", new(Text: value));
+    }
+
+    public WiredValueReference CompletionOperandReference
+    {
+        get => ReadReference("completion_operand_kind", "completion_operand_value", "completion_operand_target", "completion_operand_variable");
+        set => WriteReference("completion_operand_kind", "completion_operand_value", "completion_operand_target", "completion_operand_variable", value);
+    }
+}
+
+public sealed class WiredMoveFurniTowardsActionForm : WiredForm
+{
+    internal WiredMoveFurniTowardsActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool TargetUsers
+    {
+        get => GetField("target_users").Boolean.GetValueOrDefault();
+        set => SetField("target_users", new(Boolean: value));
+    }
+
+    public int TilesToMove
+    {
+        get => GetField("tiles_to_move").Integer.GetValueOrDefault();
+        set => SetField("tiles_to_move", new(Integer: value));
+    }
+}
+
+public sealed class WiredSetSpeechVisibilityActionForm : WiredForm
+{
+    internal WiredSetSpeechVisibilityActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int IndicatorColorId
+    {
+        get => GetField("indicator_color_id").Integer.GetValueOrDefault();
+        set => SetField("indicator_color_id", new(Integer: value));
+    }
+}
+
+public sealed class WiredGiveUserEffectActionForm : WiredForm
+{
+    internal WiredGiveUserEffectActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int EffectId
+    {
+        get => GetField("effect_id").Integer.GetValueOrDefault();
+        set => SetField("effect_id", new(Integer: value));
+    }
+
+    public bool UseEffectFurniture
+    {
+        get => GetField("use_effect_furniture").Boolean.GetValueOrDefault();
+        set => SetField("use_effect_furniture", new(Boolean: value));
+    }
+}
+
+public sealed class WiredGiveUserEffectSandboxActionForm : WiredForm
+{
+    internal WiredGiveUserEffectSandboxActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int EffectId
+    {
+        get => GetField("effect_id").Integer.GetValueOrDefault();
+        set => SetField("effect_id", new(Integer: value));
+    }
+}
+
+public sealed class WiredPlayTraxSoundActionForm : WiredForm
+{
+    internal WiredPlayTraxSoundActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int PackId
+    {
+        get => GetField("pack_id").Integer.GetValueOrDefault();
+        set => SetField("pack_id", new(Integer: value));
+    }
+
+    public WiredValueSource SampleKind
+    {
+        get => (WiredValueSource)GetField("sample_kind").Integer.GetValueOrDefault();
+        set => SetField("sample_kind", new(Integer: (int)value));
+    }
+
+    public int Sample
+    {
+        get => GetField("sample").Integer.GetValueOrDefault();
+        set => SetField("sample", new(Integer: value));
+    }
+
+    public WiredSourceDomain SampleTarget
+    {
+        get => (WiredSourceDomain)GetField("sample_target").Integer.GetValueOrDefault();
+        set => SetField("sample_target", new(Integer: (int)value));
+    }
+
+    public WiredTraxPackSourceOption PackSource
+    {
+        get => (WiredTraxPackSourceOption)GetField("pack_source").Integer.GetValueOrDefault();
+        set => SetField("pack_source", new(Integer: (int)value));
+    }
+
+    public WiredTraxAudienceOption Audience
+    {
+        get => (WiredTraxAudienceOption)GetField("audience").Integer.GetValueOrDefault();
+        set => SetField("audience", new(Integer: (int)value));
+    }
+
+    public string SampleVariable
+    {
+        get => GetField("sample_variable").Text!;
+        set => SetField("sample_variable", new(Text: value));
+    }
+
+    public WiredValueReference SampleReference
+    {
+        get => ReadReference("sample_kind", "sample", "sample_target", "sample_variable");
+        set => WriteReference("sample_kind", "sample", "sample_target", "sample_variable", value);
+    }
+}
+
+public sealed class WiredCloseCinematicSpeechActionForm : WiredForm
+{
+    internal WiredCloseCinematicSpeechActionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool SpeakerUsers
+    {
+        get => GetField("speaker_users").Boolean.GetValueOrDefault();
+        set => SetField("speaker_users", new(Boolean: value));
+    }
+}
+
+public sealed class WiredUiIsOpenConditionForm : WiredForm
+{
+    internal WiredUiIsOpenConditionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public bool MatchSameWindowGroup
+    {
+        get => GetField("match_same_window_group").Boolean.GetValueOrDefault();
+        set => SetField("match_same_window_group", new(Boolean: value));
+    }
+}
+
+public sealed class WiredCameraControlledConditionForm : WiredForm
+{
+    internal WiredCameraControlledConditionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+}
+
+public sealed class WiredUserHasEffectConditionForm : WiredForm
+{
+    internal WiredUserHasEffectConditionForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public int EffectId
+    {
+        get => GetField("effect_id").Integer.GetValueOrDefault();
+        set => SetField("effect_id", new(Integer: value));
+    }
+
+    public bool UseEffectFurniture
+    {
+        get => GetField("use_effect_furniture").Boolean.GetValueOrDefault();
+        set => SetField("use_effect_furniture", new(Boolean: value));
+    }
+}
+
+public sealed class WiredContextMenuItemAddonForm : WiredForm
+{
+    internal WiredContextMenuItemAddonForm(WiredConfig configuration, WiredFormLayout layout) : base(configuration, layout) { }
+
+    public WiredSourceDomain SourceType
+    {
+        get => (WiredSourceDomain)GetField("source_type").Integer.GetValueOrDefault();
+        set => SetField("source_type", new(Integer: (int)value));
+    }
+
+    public string ButtonId
+    {
+        get => GetField("button_id").Text!;
+        set => SetField("button_id", new(Text: value));
+    }
+
+    public string ButtonText
+    {
+        get => GetField("button_text").Text!;
+        set => SetField("button_text", new(Text: value));
+    }
+
+    public bool Visibility1Enabled
+    {
+        get => GetField("visibility_1_enabled").Boolean.GetValueOrDefault();
+        set => SetField("visibility_1_enabled", new(Boolean: value));
+    }
+
+    public WiredContextMenuConditionModeOption Visibility1Mode
+    {
+        get => (WiredContextMenuConditionModeOption)GetField("visibility_1_mode").Integer.GetValueOrDefault();
+        set => SetField("visibility_1_mode", new(Integer: (int)value));
+    }
+
+    public WiredSourceDomain Visibility1Target
+    {
+        get => (WiredSourceDomain)GetField("visibility_1_target").Integer.GetValueOrDefault();
+        set => SetField("visibility_1_target", new(Integer: (int)value));
+    }
+
+    public WiredValueComparison Visibility1Comparison
+    {
+        get => (WiredValueComparison)GetField("visibility_1_comparison").Integer.GetValueOrDefault();
+        set => SetField("visibility_1_comparison", new(Integer: (int)value));
+    }
+
+    public WiredValueSource Visibility1OperandKind
+    {
+        get => (WiredValueSource)GetField("visibility_1_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("visibility_1_operand_kind", new(Integer: (int)value));
+    }
+
+    public int Visibility1OperandValue
+    {
+        get => GetField("visibility_1_operand_value").Integer.GetValueOrDefault();
+        set => SetField("visibility_1_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain Visibility1OperandTarget
+    {
+        get => (WiredSourceDomain)GetField("visibility_1_operand_target").Integer.GetValueOrDefault();
+        set => SetField("visibility_1_operand_target", new(Integer: (int)value));
+    }
+
+    public string Visibility1Variable
+    {
+        get => GetField("visibility_1_variable").Text!;
+        set => SetField("visibility_1_variable", new(Text: value));
+    }
+
+    public string Visibility1OperandVariable
+    {
+        get => GetField("visibility_1_operand_variable").Text!;
+        set => SetField("visibility_1_operand_variable", new(Text: value));
+    }
+
+    public bool Enable1Enabled
+    {
+        get => GetField("enable_1_enabled").Boolean.GetValueOrDefault();
+        set => SetField("enable_1_enabled", new(Boolean: value));
+    }
+
+    public WiredContextMenuConditionModeOption Enable1Mode
+    {
+        get => (WiredContextMenuConditionModeOption)GetField("enable_1_mode").Integer.GetValueOrDefault();
+        set => SetField("enable_1_mode", new(Integer: (int)value));
+    }
+
+    public WiredSourceDomain Enable1Target
+    {
+        get => (WiredSourceDomain)GetField("enable_1_target").Integer.GetValueOrDefault();
+        set => SetField("enable_1_target", new(Integer: (int)value));
+    }
+
+    public WiredValueComparison Enable1Comparison
+    {
+        get => (WiredValueComparison)GetField("enable_1_comparison").Integer.GetValueOrDefault();
+        set => SetField("enable_1_comparison", new(Integer: (int)value));
+    }
+
+    public WiredValueSource Enable1OperandKind
+    {
+        get => (WiredValueSource)GetField("enable_1_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("enable_1_operand_kind", new(Integer: (int)value));
+    }
+
+    public int Enable1OperandValue
+    {
+        get => GetField("enable_1_operand_value").Integer.GetValueOrDefault();
+        set => SetField("enable_1_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain Enable1OperandTarget
+    {
+        get => (WiredSourceDomain)GetField("enable_1_operand_target").Integer.GetValueOrDefault();
+        set => SetField("enable_1_operand_target", new(Integer: (int)value));
+    }
+
+    public string Enable1Variable
+    {
+        get => GetField("enable_1_variable").Text!;
+        set => SetField("enable_1_variable", new(Text: value));
+    }
+
+    public string Enable1OperandVariable
+    {
+        get => GetField("enable_1_operand_variable").Text!;
+        set => SetField("enable_1_operand_variable", new(Text: value));
+    }
+
+    public bool Visibility2Enabled
+    {
+        get => GetField("visibility_2_enabled").Boolean.GetValueOrDefault();
+        set => SetField("visibility_2_enabled", new(Boolean: value));
+    }
+
+    public WiredContextMenuConditionModeOption Visibility2Mode
+    {
+        get => (WiredContextMenuConditionModeOption)GetField("visibility_2_mode").Integer.GetValueOrDefault();
+        set => SetField("visibility_2_mode", new(Integer: (int)value));
+    }
+
+    public WiredSourceDomain Visibility2Target
+    {
+        get => (WiredSourceDomain)GetField("visibility_2_target").Integer.GetValueOrDefault();
+        set => SetField("visibility_2_target", new(Integer: (int)value));
+    }
+
+    public WiredValueComparison Visibility2Comparison
+    {
+        get => (WiredValueComparison)GetField("visibility_2_comparison").Integer.GetValueOrDefault();
+        set => SetField("visibility_2_comparison", new(Integer: (int)value));
+    }
+
+    public WiredValueSource Visibility2OperandKind
+    {
+        get => (WiredValueSource)GetField("visibility_2_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("visibility_2_operand_kind", new(Integer: (int)value));
+    }
+
+    public int Visibility2OperandValue
+    {
+        get => GetField("visibility_2_operand_value").Integer.GetValueOrDefault();
+        set => SetField("visibility_2_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain Visibility2OperandTarget
+    {
+        get => (WiredSourceDomain)GetField("visibility_2_operand_target").Integer.GetValueOrDefault();
+        set => SetField("visibility_2_operand_target", new(Integer: (int)value));
+    }
+
+    public string Visibility2Variable
+    {
+        get => GetField("visibility_2_variable").Text!;
+        set => SetField("visibility_2_variable", new(Text: value));
+    }
+
+    public string Visibility2OperandVariable
+    {
+        get => GetField("visibility_2_operand_variable").Text!;
+        set => SetField("visibility_2_operand_variable", new(Text: value));
+    }
+
+    public bool Enable2Enabled
+    {
+        get => GetField("enable_2_enabled").Boolean.GetValueOrDefault();
+        set => SetField("enable_2_enabled", new(Boolean: value));
+    }
+
+    public WiredContextMenuConditionModeOption Enable2Mode
+    {
+        get => (WiredContextMenuConditionModeOption)GetField("enable_2_mode").Integer.GetValueOrDefault();
+        set => SetField("enable_2_mode", new(Integer: (int)value));
+    }
+
+    public WiredSourceDomain Enable2Target
+    {
+        get => (WiredSourceDomain)GetField("enable_2_target").Integer.GetValueOrDefault();
+        set => SetField("enable_2_target", new(Integer: (int)value));
+    }
+
+    public WiredValueComparison Enable2Comparison
+    {
+        get => (WiredValueComparison)GetField("enable_2_comparison").Integer.GetValueOrDefault();
+        set => SetField("enable_2_comparison", new(Integer: (int)value));
+    }
+
+    public WiredValueSource Enable2OperandKind
+    {
+        get => (WiredValueSource)GetField("enable_2_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("enable_2_operand_kind", new(Integer: (int)value));
+    }
+
+    public int Enable2OperandValue
+    {
+        get => GetField("enable_2_operand_value").Integer.GetValueOrDefault();
+        set => SetField("enable_2_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain Enable2OperandTarget
+    {
+        get => (WiredSourceDomain)GetField("enable_2_operand_target").Integer.GetValueOrDefault();
+        set => SetField("enable_2_operand_target", new(Integer: (int)value));
+    }
+
+    public string Enable2Variable
+    {
+        get => GetField("enable_2_variable").Text!;
+        set => SetField("enable_2_variable", new(Text: value));
+    }
+
+    public string Enable2OperandVariable
+    {
+        get => GetField("enable_2_operand_variable").Text!;
+        set => SetField("enable_2_operand_variable", new(Text: value));
+    }
+
+    public bool Visibility3Enabled
+    {
+        get => GetField("visibility_3_enabled").Boolean.GetValueOrDefault();
+        set => SetField("visibility_3_enabled", new(Boolean: value));
+    }
+
+    public WiredContextMenuConditionModeOption Visibility3Mode
+    {
+        get => (WiredContextMenuConditionModeOption)GetField("visibility_3_mode").Integer.GetValueOrDefault();
+        set => SetField("visibility_3_mode", new(Integer: (int)value));
+    }
+
+    public WiredSourceDomain Visibility3Target
+    {
+        get => (WiredSourceDomain)GetField("visibility_3_target").Integer.GetValueOrDefault();
+        set => SetField("visibility_3_target", new(Integer: (int)value));
+    }
+
+    public WiredValueComparison Visibility3Comparison
+    {
+        get => (WiredValueComparison)GetField("visibility_3_comparison").Integer.GetValueOrDefault();
+        set => SetField("visibility_3_comparison", new(Integer: (int)value));
+    }
+
+    public WiredValueSource Visibility3OperandKind
+    {
+        get => (WiredValueSource)GetField("visibility_3_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("visibility_3_operand_kind", new(Integer: (int)value));
+    }
+
+    public int Visibility3OperandValue
+    {
+        get => GetField("visibility_3_operand_value").Integer.GetValueOrDefault();
+        set => SetField("visibility_3_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain Visibility3OperandTarget
+    {
+        get => (WiredSourceDomain)GetField("visibility_3_operand_target").Integer.GetValueOrDefault();
+        set => SetField("visibility_3_operand_target", new(Integer: (int)value));
+    }
+
+    public string Visibility3Variable
+    {
+        get => GetField("visibility_3_variable").Text!;
+        set => SetField("visibility_3_variable", new(Text: value));
+    }
+
+    public string Visibility3OperandVariable
+    {
+        get => GetField("visibility_3_operand_variable").Text!;
+        set => SetField("visibility_3_operand_variable", new(Text: value));
+    }
+
+    public bool Enable3Enabled
+    {
+        get => GetField("enable_3_enabled").Boolean.GetValueOrDefault();
+        set => SetField("enable_3_enabled", new(Boolean: value));
+    }
+
+    public WiredContextMenuConditionModeOption Enable3Mode
+    {
+        get => (WiredContextMenuConditionModeOption)GetField("enable_3_mode").Integer.GetValueOrDefault();
+        set => SetField("enable_3_mode", new(Integer: (int)value));
+    }
+
+    public WiredSourceDomain Enable3Target
+    {
+        get => (WiredSourceDomain)GetField("enable_3_target").Integer.GetValueOrDefault();
+        set => SetField("enable_3_target", new(Integer: (int)value));
+    }
+
+    public WiredValueComparison Enable3Comparison
+    {
+        get => (WiredValueComparison)GetField("enable_3_comparison").Integer.GetValueOrDefault();
+        set => SetField("enable_3_comparison", new(Integer: (int)value));
+    }
+
+    public WiredValueSource Enable3OperandKind
+    {
+        get => (WiredValueSource)GetField("enable_3_operand_kind").Integer.GetValueOrDefault();
+        set => SetField("enable_3_operand_kind", new(Integer: (int)value));
+    }
+
+    public int Enable3OperandValue
+    {
+        get => GetField("enable_3_operand_value").Integer.GetValueOrDefault();
+        set => SetField("enable_3_operand_value", new(Integer: value));
+    }
+
+    public WiredSourceDomain Enable3OperandTarget
+    {
+        get => (WiredSourceDomain)GetField("enable_3_operand_target").Integer.GetValueOrDefault();
+        set => SetField("enable_3_operand_target", new(Integer: (int)value));
+    }
+
+    public string Enable3Variable
+    {
+        get => GetField("enable_3_variable").Text!;
+        set => SetField("enable_3_variable", new(Text: value));
+    }
+
+    public string Enable3OperandVariable
+    {
+        get => GetField("enable_3_operand_variable").Text!;
+        set => SetField("enable_3_operand_variable", new(Text: value));
+    }
+
+    public bool AllowFloorItems
+    {
+        get => GetField("allow_floor_items").Boolean.GetValueOrDefault();
+        set => SetField("allow_floor_items", new(Boolean: value));
+    }
+
+    public bool AllowWallItems
+    {
+        get => GetField("allow_wall_items").Boolean.GetValueOrDefault();
+        set => SetField("allow_wall_items", new(Boolean: value));
+    }
+
+    public bool AllowUsers
+    {
+        get => GetField("allow_users").Boolean.GetValueOrDefault();
+        set => SetField("allow_users", new(Boolean: value));
+    }
+
+    public bool AllowPets
+    {
+        get => GetField("allow_pets").Boolean.GetValueOrDefault();
+        set => SetField("allow_pets", new(Boolean: value));
+    }
+
+    public bool AllowBots
+    {
+        get => GetField("allow_bots").Boolean.GetValueOrDefault();
+        set => SetField("allow_bots", new(Boolean: value));
+    }
+
+    public WiredContextMenuUserScopeOption UserRestriction
+    {
+        get => (WiredContextMenuUserScopeOption)GetField("user_restriction").Integer.GetValueOrDefault();
+        set => SetField("user_restriction", new(Integer: (int)value));
+    }
+
+    public WiredContextMenuPetScopeOption PetRestriction
+    {
+        get => (WiredContextMenuPetScopeOption)GetField("pet_restriction").Integer.GetValueOrDefault();
+        set => SetField("pet_restriction", new(Integer: (int)value));
+    }
+
+    public WiredContextMenuPredicate GetVisibilityCondition(int index) => read_predicate("visibility", index);
+
+    public void SetVisibilityCondition(int index, WiredContextMenuPredicate predicate) => write_predicate("visibility", index, predicate);
+
+    public WiredContextMenuPredicate GetEnableCondition(int index) => read_predicate("enable", index);
+
+    public void SetEnableCondition(int index, WiredContextMenuPredicate predicate) => write_predicate("enable", index, predicate);
+
+    private WiredContextMenuPredicate read_predicate(string prefix, int index)
+    {
+        if (index is < 0 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        string name = $"{prefix}_{index + 1}";
+        return new(
+            GetField($"{name}_enabled").Boolean.GetValueOrDefault(),
+            (WiredContextMenuConditionModeOption)GetField($"{name}_mode").Integer.GetValueOrDefault(),
+            (WiredSourceDomain)GetField($"{name}_target").Integer.GetValueOrDefault(),
+            GetField($"{name}_variable").Text!,
+            (WiredValueComparison)GetField($"{name}_comparison").Integer.GetValueOrDefault(),
+            ReadReference($"{name}_operand_kind", $"{name}_operand_value", $"{name}_operand_target", $"{name}_operand_variable"));
+    }
+
+    private void write_predicate(string prefix, int index, WiredContextMenuPredicate predicate)
+    {
+        if (index is < 0 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        ArgumentNullException.ThrowIfNull(predicate);
+        ArgumentNullException.ThrowIfNull(predicate.Operand);
+        string name = $"{prefix}_{index + 1}";
+        SetFields([
+            new($"{name}_enabled", new(Boolean: predicate.Enabled)),
+            new($"{name}_mode", new(Integer: (int)predicate.Mode)),
+            new($"{name}_target", new(Integer: (int)predicate.Target)),
+            new($"{name}_variable", new(Text: predicate.VariableId)),
+            new($"{name}_comparison", new(Integer: (int)predicate.Comparison)),
+            new($"{name}_operand_kind", new(Integer: (int)predicate.Operand.Source)),
+            new($"{name}_operand_value", new(Integer: predicate.Operand.Value)),
+            new($"{name}_operand_target", new(Integer: (int)predicate.Operand.Domain)),
+            new($"{name}_operand_variable", new(Text: predicate.Operand.VariableId))
+        ]);
     }
 }

@@ -70,6 +70,7 @@ public enum WiredUserSource
     NamedBot = 100,
     /// <summary>The user named by the configuration.</summary>
     NamedUser = 101,
+    NamedPet = 102,
     /// <summary>Users selected by selectors.</summary>
     Selector = 200,
     /// <summary>Users carried by a signal.</summary>
@@ -106,6 +107,14 @@ public enum WiredValueSource
 /// <param name="Domain">The variable source domain.</param>
 /// <param name="VariableId">The variable identifier; n means no variable selected.</param>
 public sealed record WiredValueReference(WiredValueSource Source, int Value, WiredSourceDomain Domain, string VariableId);
+
+public sealed record WiredContextMenuPredicate(
+    bool Enabled,
+    WiredContextMenuConditionModeOption Mode,
+    WiredSourceDomain Target,
+    string VariableId,
+    WiredValueComparison Comparison,
+    WiredValueReference Operand);
 
 /// <summary>A coordinate relative to the center of a neighborhood selection.</summary>
 /// <param name="X">The horizontal offset, from -10 to 10.</param>

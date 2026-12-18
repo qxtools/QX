@@ -177,6 +177,29 @@ public static class MessageContracts
         Wired.Labels.Updated,
         Wired.Labels.TextUpdate,
         Wired.Labels.SettingsUpdate,
+        Wired.Ui.ConfigurationOpen,
+        Wired.Ui.ConfigurationGet,
+        Wired.Ui.Configuration,
+        Wired.Ui.ConfigurationUpdate,
+        Wired.Ui.ConfigurationUpdateResult,
+        Wired.Ui.Show,
+        Wired.Ui.Close,
+        Wired.Ui.CloseRequest,
+        Wired.Ui.Input,
+        Wired.Ui.InputResult,
+        Wired.Cinematic.Operations,
+        Wired.Cinematic.SpeechComplete,
+        Wired.Cinematic.Skip,
+        Wired.ContextMenu.FurniClickResult,
+        Wired.ContextMenu.Click,
+        Wired.Trax.PlaySound,
+        Wired.Visualization.FurniTransparency,
+        Wired.Visualization.FurniHighlight,
+        Wired.Visualization.FurniState,
+        Wired.Visualization.UserTransparency,
+        Wired.Visualization.UserHighlight,
+        Wired.Visualization.UserState,
+        Wired.Regions.DataUpdate,
         Wired.State.ClickSettings,
         Wired.State.MenuError,
         Wired.State.RewardResult,
@@ -1675,6 +1698,76 @@ public static class MessageContracts
                 Flash<SetFurnitureLabelData>(MessageKeys.Wired.Labels.TextUpdate);
             public static readonly MessageContract<SetFurnitureLabelSettings> SettingsUpdate =
                 Flash<SetFurnitureLabelSettings>(MessageKeys.Wired.Labels.SettingsUpdate);
+        }
+
+        public static class Ui
+        {
+            public static readonly MessageContract<WiredUIOpenConfiguration> ConfigurationOpen =
+                Flash<WiredUIOpenConfiguration>(MessageKeys.Wired.Ui.ConfigurationOpen);
+            public static readonly MessageContract<WiredUIGetConfiguration> ConfigurationGet =
+                Flash<WiredUIGetConfiguration>(MessageKeys.Wired.Ui.ConfigurationGet);
+            public static readonly MessageContract<WiredUIConfiguration> Configuration =
+                Flash<WiredUIConfiguration>(MessageKeys.Wired.Ui.Configuration);
+            public static readonly MessageContract<WiredUIUpdateConfiguration> ConfigurationUpdate =
+                Flash<WiredUIUpdateConfiguration>(MessageKeys.Wired.Ui.ConfigurationUpdate);
+            public static readonly MessageContract<WiredUIUpdateResult> ConfigurationUpdateResult =
+                Flash<WiredUIUpdateResult>(MessageKeys.Wired.Ui.ConfigurationUpdateResult);
+            public static readonly MessageContract<WiredUIShow> Show =
+                Flash<WiredUIShow>(MessageKeys.Wired.Ui.Show);
+            public static readonly MessageContract<WiredUIClose> Close =
+                Flash<WiredUIClose>(MessageKeys.Wired.Ui.Close);
+            public static readonly MessageContract<WiredUICloseRequest> CloseRequest =
+                Flash<WiredUICloseRequest>(MessageKeys.Wired.Ui.CloseRequest);
+            public static readonly MessageContract<WiredUIInput> Input =
+                Flash<WiredUIInput>(MessageKeys.Wired.Ui.Input);
+            public static readonly MessageContract<WiredUIInputResult> InputResult =
+                Flash<WiredUIInputResult>(MessageKeys.Wired.Ui.InputResult);
+        }
+
+        public static class Cinematic
+        {
+            public static readonly MessageContract<CinematicWired> Operations =
+                Flash<CinematicWired>(MessageKeys.Wired.Cinematic.Operations);
+            public static readonly MessageContract<CompleteCinematicSpeech> SpeechComplete =
+                Flash<CompleteCinematicSpeech>(MessageKeys.Wired.Cinematic.SpeechComplete);
+            public static readonly MessageContract<SkipCinematic> Skip =
+                Flash<SkipCinematic>(MessageKeys.Wired.Cinematic.Skip);
+        }
+
+        public static class ContextMenu
+        {
+            public static readonly MessageContract<WiredClickFurniResponse> FurniClickResult =
+                Flash<WiredClickFurniResponse>(MessageKeys.Wired.ContextMenu.FurniClickResult);
+            public static readonly MessageContract<WiredContextMenuClick> Click =
+                Flash<WiredContextMenuClick>(MessageKeys.Wired.ContextMenu.Click);
+        }
+
+        public static class Trax
+        {
+            public static readonly MessageContract<WiredPlayTraxSound> PlaySound =
+                Flash<WiredPlayTraxSound>(MessageKeys.Wired.Trax.PlaySound);
+        }
+
+        public static class Visualization
+        {
+            public static readonly MessageContract<WiredFurniTransparency> FurniTransparency =
+                Flash<WiredFurniTransparency>(MessageKeys.Wired.Visualization.FurniTransparency);
+            public static readonly MessageContract<WiredFurniHighlight> FurniHighlight =
+                Flash<WiredFurniHighlight>(MessageKeys.Wired.Visualization.FurniHighlight);
+            public static readonly MessageContract<WiredFurniVisualizationState> FurniState =
+                Flash<WiredFurniVisualizationState>(MessageKeys.Wired.Visualization.FurniState);
+            public static readonly MessageContract<WiredUserTransparency> UserTransparency =
+                Flash<WiredUserTransparency>(MessageKeys.Wired.Visualization.UserTransparency);
+            public static readonly MessageContract<WiredUserHighlight> UserHighlight =
+                Flash<WiredUserHighlight>(MessageKeys.Wired.Visualization.UserHighlight);
+            public static readonly MessageContract<WiredUserVisualizationState> UserState =
+                Flash<WiredUserVisualizationState>(MessageKeys.Wired.Visualization.UserState);
+        }
+
+        public static class Regions
+        {
+            public static readonly MessageContract<SetFurnitureRegionData> DataUpdate =
+                Flash<SetFurnitureRegionData>(MessageKeys.Wired.Regions.DataUpdate);
         }
         /// <summary>Contains Wired Account messages.</summary>
         public static class Account

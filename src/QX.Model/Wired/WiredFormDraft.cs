@@ -25,8 +25,8 @@ public static partial class WiredFormRegistry
         config.FurniLimit = int.MaxValue;
         config.AllowWallFurni = true;
         config.InputSources = new(
-            Enumerable.Range(0, 4).Select(_ => (IReadOnlyList<int>)Enum.GetValues<WiredFurnitureSource>().Select(value => (int)value).ToArray()).ToArray(),
-            Enumerable.Range(0, 4).Select(_ => (IReadOnlyList<int>)Enum.GetValues<WiredUserSource>().Select(value => (int)value).ToArray()).ToArray(),
+            Enumerable.Range(0, 13).Select(_ => (IReadOnlyList<int>)Enum.GetValues<WiredFurnitureSource>().Select(value => (int)value).ToArray()).ToArray(),
+            Enumerable.Range(0, 13).Select(_ => (IReadOnlyList<int>)Enum.GetValues<WiredUserSource>().Select(value => (int)value).ToArray()).ToArray(),
             [], []);
         return Create(config);
     }

@@ -5910,6 +5910,7 @@
     "site3:out:com.sulake.habbo.session.RoomSession.sendChatTypingMessage#1": "CancelTyping",
     "site3:out:com.sulake.habbo.session.SessionDataManager.initSessionData#0": "GetUserNftChatStyles",
     "site3:out:com.sulake.habbo.session.SessionDataManager.initSessionData#1": "GetDailyTasks",
+    "site3:out:com.sulake.habbo.ui.cinematic.CinematicCameraController.skip#0": "SkipCinematic",
     "site3:out:com.sulake.habbo.ui.handler.CameraWidgetHandler.sendInitCameraMessage#0": "RequestCameraConfiguration",
     "site3:out:com.sulake.habbo.ui.handler.CraftingWidgetHandler.onFurniListInvalidate#0": "RequestFurniInventory",
     "site3:out:com.sulake.habbo.window.utils.floorplaneditor.BCFloorPlanEditor.editorWindowProcedure#1": "GetOccupiedTiles",

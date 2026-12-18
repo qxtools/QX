@@ -162,6 +162,53 @@ public static class MessageKeys
             public static readonly MessageKey TextUpdate = new("wired.labels.text.update");
             public static readonly MessageKey SettingsUpdate = new("wired.labels.settings.update");
         }
+
+        public static class Ui
+        {
+            public static readonly MessageKey ConfigurationOpen = new("wired.ui.configuration.open");
+            public static readonly MessageKey ConfigurationGet = new("wired.ui.configuration.get");
+            public static readonly MessageKey Configuration = new("wired.ui.configuration");
+            public static readonly MessageKey ConfigurationUpdate = new("wired.ui.configuration.update");
+            public static readonly MessageKey ConfigurationUpdateResult = new("wired.ui.configuration.update.result");
+            public static readonly MessageKey Show = new("wired.ui.show");
+            public static readonly MessageKey Close = new("wired.ui.close");
+            public static readonly MessageKey CloseRequest = new("wired.ui.close.request");
+            public static readonly MessageKey Input = new("wired.ui.input");
+            public static readonly MessageKey InputResult = new("wired.ui.input.result");
+        }
+
+        public static class Cinematic
+        {
+            public static readonly MessageKey Operations = new("wired.cinematic");
+            public static readonly MessageKey SpeechComplete = new("wired.cinematic.speech.complete");
+            public static readonly MessageKey Skip = new("wired.cinematic.skip");
+        }
+
+        public static class ContextMenu
+        {
+            public static readonly MessageKey FurniClickResult = new("wired.furni_click.result");
+            public static readonly MessageKey Click = new("wired.context_menu.click");
+        }
+
+        public static class Trax
+        {
+            public static readonly MessageKey PlaySound = new("wired.trax.play_sound");
+        }
+
+        public static class Visualization
+        {
+            public static readonly MessageKey FurniTransparency = new("wired.visualization.furni.transparency");
+            public static readonly MessageKey FurniHighlight = new("wired.visualization.furni.highlight");
+            public static readonly MessageKey FurniState = new("wired.visualization.furni.state");
+            public static readonly MessageKey UserTransparency = new("wired.visualization.user.transparency");
+            public static readonly MessageKey UserHighlight = new("wired.visualization.user.highlight");
+            public static readonly MessageKey UserState = new("wired.visualization.user.state");
+        }
+
+        public static class Regions
+        {
+            public static readonly MessageKey DataUpdate = new("wired.regions.data.update");
+        }
         /// <summary>Contains Wired Account messages.</summary>
         public static class Account
         {

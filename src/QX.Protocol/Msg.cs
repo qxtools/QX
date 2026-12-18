@@ -161,6 +161,8 @@ public static class Msg
         public const string CheckUserNameResult = "CheckUserNameResult";
         /// <summary>The incoming Flash message <c>ChestPreferencesUpdateSuccess</c>.</summary>
         public const string ChestPreferencesUpdateSuccess = "ChestPreferencesUpdateSuccess";
+        /// <summary>The incoming Flash message <c>CinematicWired</c>, also named <c>CinematicWiredMessageEvent</c>.</summary>
+        public const string CinematicWired = "CinematicWired";
         /// <summary>The incoming Flash message <c>CitizenshipVipOfferPromoEnabled</c>.</summary>
         public const string CitizenshipVipOfferPromoEnabled = "CitizenshipVipOfferPromoEnabled";
         /// <summary>The incoming Flash message <c>ClaimProductResult</c>.</summary>
@@ -1135,6 +1137,8 @@ public static class Msg
         public const string WiredAllVariablesDiffs = "WiredAllVariablesDiffs";
         /// <summary>The incoming Flash message <c>WiredAllVariablesHash</c>.</summary>
         public const string WiredAllVariablesHash = "WiredAllVariablesHash";
+        /// <summary>The incoming Flash message <c>WiredClickFurniResponse</c>, also named <c>WiredClickFurniResponseEvent</c>.</summary>
+        public const string WiredClickFurniResponse = "WiredClickFurniResponse";
         /// <summary>The incoming Flash message <c>WiredClickSettings</c>.</summary>
         public const string WiredClickSettings = "WiredClickSettings";
         /// <summary>The incoming Flash message <c>WiredClickUserResponse</c>.</summary>
@@ -1153,12 +1157,18 @@ public static class Msg
         public const string WiredFurniAddon = "WiredFurniAddon";
         /// <summary>The incoming Flash message <c>WiredFurniCondition</c>.</summary>
         public const string WiredFurniCondition = "WiredFurniCondition";
+        /// <summary>The incoming Flash message <c>WiredFurniHighlight</c>, also named <c>WiredFurniHighlightMessageEvent</c>.</summary>
+        public const string WiredFurniHighlight = "WiredFurniHighlight";
         /// <summary>The incoming Flash message <c>WiredFurniSelector</c>.</summary>
         public const string WiredFurniSelector = "WiredFurniSelector";
+        /// <summary>The incoming Flash message <c>WiredFurniTransparency</c>, also named <c>WiredFurniTransparencyMessageEvent</c>.</summary>
+        public const string WiredFurniTransparency = "WiredFurniTransparency";
         /// <summary>The incoming Flash message <c>WiredFurniTrigger</c>.</summary>
         public const string WiredFurniTrigger = "WiredFurniTrigger";
         /// <summary>The incoming Flash message <c>WiredFurniVariable</c>.</summary>
         public const string WiredFurniVariable = "WiredFurniVariable";
+        /// <summary>The incoming Flash message <c>WiredFurniVisualizationState</c>, also named <c>WiredFurniVisualizationStateMessageEvent</c>.</summary>
+        public const string WiredFurniVisualizationState = "WiredFurniVisualizationState";
         /// <summary>The incoming Flash message <c>WiredLinkConfiguration</c>.</summary>
         public const string WiredLinkConfiguration = "WiredLinkConfiguration";
         /// <summary>The incoming Flash message <c>WiredLinkConfigurationInvalidated</c>, also named <c>WiredLinkInvalidated</c>.</summary>
@@ -1177,6 +1187,8 @@ public static class Msg
         public const string WiredOpenContract = "WiredOpenContract";
         /// <summary>The incoming Flash message <c>WiredPermissions</c>.</summary>
         public const string WiredPermissions = "WiredPermissions";
+        /// <summary>The incoming Flash message <c>WiredPlayTraxSound</c>, also named <c>WiredPlayTraxSoundEvent</c>.</summary>
+        public const string WiredPlayTraxSound = "WiredPlayTraxSound";
         /// <summary>The incoming Flash message <c>WiredRewardResult</c>.</summary>
         public const string WiredRewardResult = "WiredRewardResult";
         /// <summary>The incoming Flash message <c>WiredRoomLogs</c>.</summary>
@@ -1207,10 +1219,28 @@ public static class Msg
         public const string WiredTransactionLogList = "WiredTransactionLogList";
         /// <summary>The incoming Flash message <c>WiredTransactionSuccess</c>.</summary>
         public const string WiredTransactionSuccess = "WiredTransactionSuccess";
+        /// <summary>The incoming Flash message <c>WiredUIClose</c>, also named <c>WiredUICloseMessageEvent</c>.</summary>
+        public const string WiredUIClose = "WiredUIClose";
+        /// <summary>The incoming Flash message <c>WiredUIConfiguration</c>, also named <c>WiredUIConfigurationMessageEvent</c>.</summary>
+        public const string WiredUIConfiguration = "WiredUIConfiguration";
+        /// <summary>The incoming Flash message <c>WiredUIInputResult</c>, also named <c>WiredUIInputResultMessageEvent</c>.</summary>
+        public const string WiredUIInputResult = "WiredUIInputResult";
+        /// <summary>The incoming Flash message <c>WiredUIOpenConfiguration</c>, also named <c>WiredUIOpenConfigurationMessageEvent</c>.</summary>
+        public const string WiredUIOpenConfiguration = "WiredUIOpenConfiguration";
+        /// <summary>The incoming Flash message <c>WiredUIShow</c>, also named <c>WiredUIShowMessageEvent</c>.</summary>
+        public const string WiredUIShow = "WiredUIShow";
+        /// <summary>The incoming Flash message <c>WiredUIUpdateResult</c>, also named <c>WiredUIUpdateResultMessageEvent</c>.</summary>
+        public const string WiredUIUpdateResult = "WiredUIUpdateResult";
+        /// <summary>The incoming Flash message <c>WiredUserHighlight</c>, also named <c>WiredUserHighlightMessageEvent</c>.</summary>
+        public const string WiredUserHighlight = "WiredUserHighlight";
         /// <summary>The incoming Flash message <c>WiredUserPermanentVariables</c>.</summary>
         public const string WiredUserPermanentVariables = "WiredUserPermanentVariables";
+        /// <summary>The incoming Flash message <c>WiredUserTransparency</c>, also named <c>WiredUserTransparencyMessageEvent</c>.</summary>
+        public const string WiredUserTransparency = "WiredUserTransparency";
         /// <summary>The incoming Flash message <c>WiredUserVariablesList</c>.</summary>
         public const string WiredUserVariablesList = "WiredUserVariablesList";
+        /// <summary>The incoming Flash message <c>WiredUserVisualizationState</c>, also named <c>WiredUserVisualizationStateMessageEvent</c>.</summary>
+        public const string WiredUserVisualizationState = "WiredUserVisualizationState";
         /// <summary>The incoming Flash message <c>WiredValidationError</c>.</summary>
         public const string WiredValidationError = "WiredValidationError";
         /// <summary>The incoming Flash message <c>WiredVariablesForObject</c>.</summary>
@@ -1388,6 +1418,8 @@ public static class Msg
         public const string CommunityGoalVote = "CommunityGoalVote";
         /// <summary>The outgoing Flash message <c>CompetitionRoomsSearch</c>.</summary>
         public const string CompetitionRoomsSearch = "CompetitionRoomsSearch";
+        /// <summary>The outgoing Flash message <c>CompleteCinematicSpeech</c>, also named <c>CompleteCinematicSpeechMessageComposer</c>.</summary>
+        public const string CompleteCinematicSpeech = "CompleteCinematicSpeech";
         /// <summary>The outgoing Flash message <c>CompleteDiffieHandshake</c>.</summary>
         public const string CompleteDiffieHandshake = "CompleteDiffieHandshake";
         /// <summary>The outgoing Flash message <c>CompostPlant</c>.</summary>
@@ -2216,6 +2248,8 @@ public static class Msg
         public const string SetFurnitureLabelData = "SetFurnitureLabelData";
         /// <summary>The outgoing Flash message <c>SetFurnitureLabelSettings</c>.</summary>
         public const string SetFurnitureLabelSettings = "SetFurnitureLabelSettings";
+        /// <summary>The outgoing Flash message <c>SetFurnitureRegionData</c>, also named <c>SetFurnitureRegionDataMessageComposer</c>.</summary>
+        public const string SetFurnitureRegionData = "SetFurnitureRegionData";
         /// <summary>The outgoing Flash message <c>SetIgnoreRoomInvites</c>.</summary>
         public const string SetIgnoreRoomInvites = "SetIgnoreRoomInvites";
         /// <summary>The outgoing Flash message <c>SetItemData</c>.</summary>
@@ -2256,6 +2290,8 @@ public static class Msg
         public const string Sign = "Sign";
         /// <summary>The outgoing Flash message <c>SilverFee</c>.</summary>
         public const string SilverFee = "SilverFee";
+        /// <summary>The outgoing Flash message <c>SkipCinematic</c>.</summary>
+        public const string SkipCinematic = "SkipCinematic";
         /// <summary>The outgoing Flash message <c>SpinWheelOfFortune</c>.</summary>
         public const string SpinWheelOfFortune = "SpinWheelOfFortune";
         /// <summary>The outgoing Flash message <c>Ssoticket</c>.</summary>
@@ -2358,6 +2394,8 @@ public static class Msg
         public const string WiredClearErrorLogs = "WiredClearErrorLogs";
         /// <summary>The outgoing Flash message <c>WiredClickUser</c>.</summary>
         public const string WiredClickUser = "WiredClickUser";
+        /// <summary>The outgoing Flash message <c>WiredContextMenuClick</c>, also named <c>WiredContextMenuClickMessageComposer</c>.</summary>
+        public const string WiredContextMenuClick = "WiredContextMenuClick";
         /// <summary>The outgoing Flash message <c>WiredDeleteAllVariableHolders</c>.</summary>
         public const string WiredDeleteAllVariableHolders = "WiredDeleteAllVariableHolders";
         /// <summary>The outgoing Flash message <c>WiredGenerateWebApiKey</c>.</summary>
@@ -2416,6 +2454,14 @@ public static class Msg
         public const string WiredTransactionGetLogDetails = "WiredTransactionGetLogDetails";
         /// <summary>The outgoing Flash message <c>WiredTransactionGetRoomLogs</c>.</summary>
         public const string WiredTransactionGetRoomLogs = "WiredTransactionGetRoomLogs";
+        /// <summary>The outgoing Flash message <c>WiredUIClose</c>, also named <c>WiredUICloseMessageComposer</c>.</summary>
+        public const string WiredUIClose = "WiredUIClose";
+        /// <summary>The outgoing Flash message <c>WiredUIGetConfiguration</c>, also named <c>WiredUIGetConfigurationMessageComposer</c>.</summary>
+        public const string WiredUIGetConfiguration = "WiredUIGetConfiguration";
+        /// <summary>The outgoing Flash message <c>WiredUIInput</c>, also named <c>WiredUIInputMessageComposer</c>.</summary>
+        public const string WiredUIInput = "WiredUIInput";
+        /// <summary>The outgoing Flash message <c>WiredUIUpdateConfiguration</c>, also named <c>WiredUIUpdateConfigurationMessageComposer</c>.</summary>
+        public const string WiredUIUpdateConfiguration = "WiredUIUpdateConfiguration";
         /// <summary>The outgoing Flash message <c>WiredUpdateContract</c>.</summary>
         public const string WiredUpdateContract = "WiredUpdateContract";
         /// <summary>The outgoing Flash message <c>WiredUpdateRoom</c>.</summary>

@@ -187,11 +187,13 @@ internal static partial class WiredFormKnowledge
             companions("wf_act_match_to_sshot", "wf_cnd_match_snapshot");
         }
 
-        if (category == WiredFormCategory.Action && code is 4 or 13 or 16 or 29 or 33 or 34 or 35 or 42 or 43 or 57)
+        if (category == WiredFormCategory.Action && code is 4 or 13 or 16 or 29 or 33 or 34 or 35 or 42 or 43 or 57 or 81)
         {
             client(WiredUsageTopic.Inputs, "Keep the moving entities separate from destination/reference entities. Where the form exposes a secondary furniture selection, it is a separate input, not additional primary targets.", "WiredConfig.StuffIds2; InputSourcesConf");
             reference(WiredUsageTopic.Setup, "Movement add-ons belong with the movement stack. Carry Users, Movement Physics and Animation Time change different aspects of movement and should only be added when needed.", "2536-2580");
             companions("wf_xtra_mov_physics", "wf_xtra_mov_carry_users", "wf_xtra_anim_time");
+            if (code == 81)
+                client(WiredUsageTopic.Behavior, "MoveFurniTowards moves selected furniture toward a target furniture item or user using Habbo pathfinding for up to TilesToMove (1..100) steps.", "MoveFurniTowardsAction");
         }
 
         if (category == WiredFormCategory.Action && code is 7 or 8 or 9 or 10 or 19 or 20 or 31 or 32 or 42 or 43 or 44 or 52 or 54)
@@ -309,6 +311,64 @@ internal static partial class WiredFormKnowledge
         {
             client(WiredUsageTopic.Inputs, "Strength must match the highlight type: 0 or 100 for outline, soft glow and neon aura; 0, 25, 50, 75 or 100 for color tint; 0 or 38 for brighten (the editor shows 76); a level from the hotel variable wired.furni_highlight.darken_levels for darken. Darken is unavailable while no level is above 0.", "SetFurniHighlight.updateStrengthOptions; SetFurniHighlight.darkenLevels");
             client(WiredUsageTopic.Inputs, "Colors come from the 21-color client palette SetFurniHighlight.HIGHLIGHT_COLORS; color tint uses it without white. Darken saves color 0, brighten saves 16777215 and supports only the pulse animation. Other values are rejected with invalid_color or invalid_strength.", "SetFurniHighlight.HIGHLIGHT_COLORS; SetFurniHighlight.readIntParamsFromForm");
+        }
+
+        if ((category == WiredFormCategory.Trigger && code is 32 or 33) || (category == WiredFormCategory.Action && code is 67 or 68) || (category == WiredFormCategory.Condition && code == 47))
+        {
+            client(WiredUsageTopic.Setup, "Select placed wf_ui_* furniture (wf_ui_notification, wf_ui_warning, wf_ui_confirmation, wf_ui_keyboard, wf_ui_cutscene_options). The window's own title, body, buttons, keys or cutscene options are configured through the Wired UI protocol, not this form.", "WiredUi; wiredfurni.params.sources.furni.title.wired_ui");
+            if (category == WiredFormCategory.Trigger && code == 33)
+                client(WiredUsageTopic.Pitfall, "Supply up to 10 distinct non-empty tab-separated input paths matching the room's configured UI inputs (e.g., keyboard.key_left, notification.primary, confirmation.secondary, cutscene.<uiId>.<optionId>).", "UiInputReceivedTrigger; wired.ui.input.invalid_selection");
+            companions("wf_ui_notification", "wf_ui_warning", "wf_ui_confirmation", "wf_ui_keyboard", "wf_ui_cutscene_options", "wf_act_open_ui", "wf_act_close_ui", "wf_trg_ui_input", "wf_trg_ui_closed", "wf_cnd_ui_is_open");
+        }
+
+        if ((category == WiredFormCategory.Trigger && code == 34) || (category == WiredFormCategory.Action && code is (>= 70 and <= 76) or 78 or 79 or 80 or 86) || (category == WiredFormCategory.Condition && code == 48))
+        {
+            client(WiredUsageTopic.Setup, "Camera movement (72), follow (73), UserWalkToFurni (78), and Camera FX Dizzy (2), Flash (3), and Blur (9) require active Wired camera control started by ControlUserCamera (76).", "ControlUserCameraAction; MoveCameraAction; CameraFollowObjectAction; UserWalkToFurniAction; CameraFxAction");
+            if (category == WiredFormCategory.Action && code == 76)
+                client(WiredUsageTopic.Pitfall, "AllowChat requires KeepRoomSpeechVisible to be enabled; otherwise the client clears AllowChat on open and save. Users with Wired write permission can always press Skip outside playtest mode.", "ControlUserCameraAction");
+            if (category == WiredFormCategory.Action && code == 75)
+                client(WiredUsageTopic.Pitfall, "Duration 0 (stay active) is only supported for Poison (1), Dizzy (2), LowHealth (6) and Blur (9); all other effects require 1000..60000 ms.", "CameraFxAction");
+            if (category == WiredFormCategory.Action && code == 80)
+                client(WiredUsageTopic.Inputs, "CompletionVariable must be a writable user variable; choose CompletionReasons flags matching which dismissal events should run CompletionOperation.", "CinematicSpeechAction");
+            companions("wf_act_cine_control_camera", "wf_act_cine_stop_camera", "wf_act_cine_move_camera", "wf_act_cine_follow_object", "wf_act_cine_zoom_camera", "wf_act_cine_camera_fx", "wf_act_cine_camera_shake", "wf_act_cine_darkness", "wf_act_cine_speech", "wf_act_cine_close_speech", "wf_trg_cine_skip_camera", "wf_cnd_cine_camera_controlled");
+        }
+
+        if ((category == WiredFormCategory.Trigger && code == 35) || (category == WiredFormCategory.Addon && code == 2004))
+        {
+            client(WiredUsageTopic.Setup, "Place a ContextMenuItem global add-on (wf_xtra_context_menu_item) to register a button_id for furniture (0) or users (1), then select the same source_type and button_id in ClickContextMenu (wf_trg_click_context_menu).", "ContextMenuItemAddon; ClickContextMenuTrigger");
+            if (category == WiredFormCategory.Addon && code == 2004)
+                client(WiredUsageTopic.Pitfall, "button_id must be unique in the room (1..32 ASCII word characters); button_text must be a single line up to 100 characters. Predicates cannot use execution-context variables (requiresExecutionContext), and user context menus (source_type=1) only permit Global (-10) or User (1) variable targets.", "ContextMenuItemAddon");
+            companions("wf_xtra_context_menu_item", "wf_trg_click_context_menu");
+        }
+
+        if (category == WiredFormCategory.Action && code == 82)
+        {
+            client(WiredUsageTopic.Setup, "Stack with AvatarSaysSomething (wf_trg_says_something). Does not apply to whispers; if HideMessage is enabled on the trigger, the speech keeps its whisper appearance.", "SetSpeechVisibilityAction; AvatarSaysSomething");
+            client(WiredUsageTopic.Pitfall, "Action delay is disabled (allowDelaying = false); keep ActionDelay at 0.", "SetSpeechVisibilityAction.allowDelaying");
+            companions("wf_trg_says_something");
+        }
+
+        if ((category == WiredFormCategory.Trigger && code == 31) || (category == WiredFormCategory.Action && code is 65 or 66))
+        {
+            client(WiredUsageTopic.Inputs, "InviteToGroup (65) and RemoveFromGroup (66) require selecting an integer group ID owned by the editor from extraInfo; GroupMembershipChanged (31) uses an empty string for the room's current group or a decimal group ID string.", "GroupMembershipChangedTrigger; GroupAction");
+            companions("wf_trg_group_membership", "wf_act_invite_group", "wf_act_remove_group", "wf_cnd_actor_in_group");
+        }
+
+        if ((category == WiredFormCategory.Action && code is 83 or 84) || (category == WiredFormCategory.Condition && code == 49))
+        {
+            client(WiredUsageTopic.Inputs, "For GiveUserEffect (83) and UserHasEffect (49), set UseEffectFurniture = true (which saves EffectId = 0) to read the effect from selected furniture in slot 0; otherwise choose an available EffectId (0 = none/remove). Some built-in effects such as swimming override Wired effects while active.", "GiveUserEffectAction; GiveUserEffectSandboxAction; UserHasEffectCondition");
+            companions("wf_act_give_user_effect", "wf_act_give_user_effect_sandbox", "wf_cnd_user_has_effect", "wf_cnd_not_user_has_effect");
+        }
+
+        if (category == WiredFormCategory.Action && code == 85)
+        {
+            client(WiredUsageTopic.Inputs, "Audience uses 0 = Everyone and 1 = CustomSelection (opposite of SetFurniTransparency/SetFurniHighlight). PackSource = 0 plays from a configured room Trax pack (1..72, 80, 81) which must be placed in the room; PackSource = 1 selects custom Trax furniture in furniture slot 0.", "PlayTraxSoundAction");
+            companions("wf_act_play_trax_sound");
+        }
+
+        if (category == WiredFormCategory.Action && code == 77)
+        {
+            client(WiredUsageTopic.Inputs, "Select a pet via WiredUserSource.NamedPet (102) with PetName (max 32 chars) or another allowed pet/user source.", "PetMoveAction; WiredUserSource.NamedPet");
         }
 
         return new(purpose, rules.AsReadOnly(), Array.AsReadOnly(related.Order(StringComparer.Ordinal).ToArray()));

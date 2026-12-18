@@ -215,7 +215,9 @@ public enum WiredFxStatusStyle
     /// <summary>STATUS STAR POWER.</summary>
     StatusStarPower = 20,
     /// <summary>STATUS WATER.</summary>
-    StatusWater = 21
+    StatusWater = 21,
+    StatusXmas26Tree = 22,
+    StatusXmas26Snowball = 23
 }
 
 /// <summary>Verified WiredFxBossStyle identifiers from the Flash variable-FX editor.</summary>
@@ -224,7 +226,8 @@ public enum WiredFxBossStyle
     /// <summary>BOSS HEALTH AND SKULL.</summary>
     BossHealthAndSkull = 0,
     /// <summary>BOSS HEALTH.</summary>
-    BossHealth = 1
+    BossHealth = 1,
+    BossXmas26Snowman = 2
 }
 
 /// <summary>Verified WiredFxNumberStyle identifiers from the Flash variable-FX editor.</summary>
@@ -240,7 +243,7 @@ public enum WiredFxNumberStyle
 
 public static partial class WiredFxStyles
 {
-    /// <summary>Gets all 38 styles in client order, with immutable allowed-option lists.</summary>
+    /// <summary>Gets all 41 styles in client order, with immutable allowed-option lists.</summary>
     public static IReadOnlyList<WiredFxStyleDefinition> All { get; } = Array.AsReadOnly<WiredFxStyleDefinition>(
     [
         new(WiredFxCategory.Health, 0, "HEALTH_BAR", WiredFxRenderer.HealthProgress, WiredFxColor.DynamicRedToGreen, Array.AsReadOnly<WiredFxColor>([WiredFxColor.DynamicRedToGreen]), WiredFxWidth.Medium, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.Small, WiredFxWidth.Medium, WiredFxWidth.Large]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.HealthProgress])),
@@ -276,8 +279,11 @@ public static partial class WiredFxStyles
         new(WiredFxCategory.Status, 19, "STATUS_UPGRADING", WiredFxRenderer.BlockProgress, WiredFxColor.NotApplicable, Array.AsReadOnly<WiredFxColor>([WiredFxColor.NotApplicable]), WiredFxWidth.Medium, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.ExtraSmall, WiredFxWidth.Small, WiredFxWidth.Medium, WiredFxWidth.Large, WiredFxWidth.ExtraLarge]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BlockProgress, WiredFxRenderer.StripedProgress, WiredFxRenderer.ArrowProgress])),
         new(WiredFxCategory.Status, 20, "STATUS_STAR_POWER", WiredFxRenderer.BlockProgress, WiredFxColor.NotApplicable, Array.AsReadOnly<WiredFxColor>([WiredFxColor.NotApplicable]), WiredFxWidth.Medium, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.ExtraSmall, WiredFxWidth.Small, WiredFxWidth.Medium, WiredFxWidth.Large, WiredFxWidth.ExtraLarge]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BlockProgress, WiredFxRenderer.StripedProgress, WiredFxRenderer.ArrowProgress])),
         new(WiredFxCategory.Status, 21, "STATUS_WATER", WiredFxRenderer.BlockProgress, WiredFxColor.NotApplicable, Array.AsReadOnly<WiredFxColor>([WiredFxColor.NotApplicable]), WiredFxWidth.Medium, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.ExtraSmall, WiredFxWidth.Small, WiredFxWidth.Medium, WiredFxWidth.Large, WiredFxWidth.ExtraLarge]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BlockProgress, WiredFxRenderer.StripedProgress, WiredFxRenderer.ArrowProgress])),
+        new(WiredFxCategory.Status, 22, "STATUS_XMAS26_TREE", WiredFxRenderer.BlockProgress, WiredFxColor.NotApplicable, Array.AsReadOnly<WiredFxColor>([WiredFxColor.NotApplicable]), WiredFxWidth.Medium, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.ExtraSmall, WiredFxWidth.Small, WiredFxWidth.Medium, WiredFxWidth.Large, WiredFxWidth.ExtraLarge]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BlockProgress, WiredFxRenderer.StripedProgress, WiredFxRenderer.ArrowProgress])),
+        new(WiredFxCategory.Status, 23, "STATUS_XMAS26_SNOWBALL", WiredFxRenderer.BlockProgress, WiredFxColor.NotApplicable, Array.AsReadOnly<WiredFxColor>([WiredFxColor.NotApplicable]), WiredFxWidth.Medium, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.ExtraSmall, WiredFxWidth.Small, WiredFxWidth.Medium, WiredFxWidth.Large, WiredFxWidth.ExtraLarge]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BlockProgress, WiredFxRenderer.StripedProgress, WiredFxRenderer.ArrowProgress])),
         new(WiredFxCategory.Boss, 0, "BOSS_HEALTH_AND_SKULL", WiredFxRenderer.BossHealthBar, WiredFxColor.Red, Array.AsReadOnly<WiredFxColor>([WiredFxColor.Red]), WiredFxWidth.ExtraLarge, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.Large, WiredFxWidth.ExtraLarge, WiredFxWidth.BigMahoosiveChonky]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BossHealthBar])),
         new(WiredFxCategory.Boss, 1, "BOSS_HEALTH", WiredFxRenderer.BossHealthBar, WiredFxColor.Red, Array.AsReadOnly<WiredFxColor>([WiredFxColor.Green, WiredFxColor.LimeGreen, WiredFxColor.Yellow, WiredFxColor.Orange, WiredFxColor.Red, WiredFxColor.Cyan, WiredFxColor.Blue, WiredFxColor.Purple, WiredFxColor.Pink, WiredFxColor.Brown, WiredFxColor.Beige, WiredFxColor.Teal, WiredFxColor.Indigo, WiredFxColor.Magenta, WiredFxColor.LightBlue, WiredFxColor.FireOrange, WiredFxColor.DarkGreen, WiredFxColor.DarkBlue, WiredFxColor.White, WiredFxColor.Bronze, WiredFxColor.Silver, WiredFxColor.Gold, WiredFxColor.Diamond, WiredFxColor.Emerald, WiredFxColor.DynamicRedToGreen, WiredFxColor.DynamicTeamColor]), WiredFxWidth.ExtraLarge, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.Large, WiredFxWidth.ExtraLarge, WiredFxWidth.BigMahoosiveChonky]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BossHealthBar])),
+        new(WiredFxCategory.Boss, 2, "BOSS_XMAS26_SNOWMAN", WiredFxRenderer.BossHealthBar, WiredFxColor.NotApplicable, Array.AsReadOnly<WiredFxColor>([WiredFxColor.NotApplicable]), WiredFxWidth.ExtraLarge, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.Large, WiredFxWidth.ExtraLarge, WiredFxWidth.BigMahoosiveChonky]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.BossHealthBar])),
         new(WiredFxCategory.Number, 0, "NUMBER_FREEZE", WiredFxRenderer.NumberBakedColors, WiredFxColor.Green, Array.AsReadOnly<WiredFxColor>([WiredFxColor.Red, WiredFxColor.Green, WiredFxColor.Blue, WiredFxColor.Yellow, WiredFxColor.White, WiredFxColor.DynamicTeamColor]), WiredFxWidth.NotApplicable, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.NotApplicable]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.NumberBakedColors])),
         new(WiredFxCategory.Number, 1, "NUMBER_SHALIMAR", WiredFxRenderer.NumberRecolorable, WiredFxColor.Green, Array.AsReadOnly<WiredFxColor>([WiredFxColor.Green, WiredFxColor.LimeGreen, WiredFxColor.Yellow, WiredFxColor.Orange, WiredFxColor.Red, WiredFxColor.Cyan, WiredFxColor.Blue, WiredFxColor.Purple, WiredFxColor.Pink, WiredFxColor.Brown, WiredFxColor.Beige, WiredFxColor.Teal, WiredFxColor.Indigo, WiredFxColor.Magenta, WiredFxColor.LightBlue, WiredFxColor.FireOrange, WiredFxColor.DarkGreen, WiredFxColor.DarkBlue, WiredFxColor.White, WiredFxColor.Bronze, WiredFxColor.Silver, WiredFxColor.Gold, WiredFxColor.Diamond, WiredFxColor.Emerald, WiredFxColor.DynamicTeamColor]), WiredFxWidth.NotApplicable, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.NotApplicable]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.NumberRecolorable])),
         new(WiredFxCategory.Number, 2, "NUMBER_BLOCKY", WiredFxRenderer.NumberRecolorable, WiredFxColor.Green, Array.AsReadOnly<WiredFxColor>([WiredFxColor.Green, WiredFxColor.LimeGreen, WiredFxColor.Yellow, WiredFxColor.Orange, WiredFxColor.Red, WiredFxColor.Cyan, WiredFxColor.Blue, WiredFxColor.Purple, WiredFxColor.Pink, WiredFxColor.Brown, WiredFxColor.Beige, WiredFxColor.Teal, WiredFxColor.Indigo, WiredFxColor.Magenta, WiredFxColor.LightBlue, WiredFxColor.FireOrange, WiredFxColor.DarkGreen, WiredFxColor.DarkBlue, WiredFxColor.White, WiredFxColor.Bronze, WiredFxColor.Silver, WiredFxColor.Gold, WiredFxColor.Diamond, WiredFxColor.Emerald, WiredFxColor.DynamicTeamColor]), WiredFxWidth.NotApplicable, Array.AsReadOnly<WiredFxWidth>([WiredFxWidth.NotApplicable]), Array.AsReadOnly<WiredFxRenderer>([WiredFxRenderer.NumberRecolorable])),

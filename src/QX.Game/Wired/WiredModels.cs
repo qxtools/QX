@@ -1076,7 +1076,20 @@ public enum WiredChangeKind
     LabelsUpdated,
     LeaderboardsReceived,
     LeaderboardChunkUpdated,
-    LeaderboardSubscriptionChanged
+    LeaderboardSubscriptionChanged,
+    UiConfigurationOpened,
+    UiShown,
+    UiClosed,
+    UiInputResultReceived,
+    CinematicReceived,
+    FurniClickResponded,
+    TraxSoundPlayed,
+    FurniTransparencyUpdated,
+    FurniHighlightUpdated,
+    FurniVisualizationStateUpdated,
+    UserTransparencyUpdated,
+    UserHighlightUpdated,
+    UserVisualizationStateUpdated
 }
 
 /// <summary>

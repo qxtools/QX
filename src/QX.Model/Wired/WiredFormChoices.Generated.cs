@@ -68,7 +68,7 @@ public static class WiredFormChoices
     private static readonly IReadOnlyList<WiredFormChoice> choices_57 = Array.AsReadOnly<WiredFormChoice>([new("AllItemsInChest", 0), new("OnlyPreviewedItems", 1)]);
     private static readonly IReadOnlyList<WiredFormChoice> choices_58 = Array.AsReadOnly<WiredFormChoice>([new("Credits", 0), new("Furniture", 1)]);
     private static readonly IReadOnlyList<WiredFormChoice> choices_59 = Array.AsReadOnly<WiredFormChoice>([new("EightDirectionsStraight", 0), new("EightDirectionsDiffuse", 1), new("FourDirectionsOption1", 2), new("FourDirectionsOption2", 3)]);
-    private static readonly IReadOnlyList<WiredFormChoice> choices_60 = Array.AsReadOnly<WiredFormChoice>([new("None", 0), new("TilesTravelled", 1), new("UserCollisions", 2), new("FurnitureCollisions", 4), new("PositionX", 8), new("PositionY", 16), new("Altitude", 32), new("IsTravelling", 64)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_60 = Array.AsReadOnly<WiredFormChoice>([new("None", 0), new("TilesTravelled", 1), new("UserCollisions", 2), new("FurnitureCollisions", 4), new("PositionX", 8), new("PositionY", 16), new("Altitude", 32), new("IsTravelling", 64), new("Position", 128)]);
     private static readonly IReadOnlyList<WiredFormChoice> choices_61 = Array.AsReadOnly<WiredFormChoice>([new("NormalStartToTarget", 0), new("OvershootXTiles", 1), new("AlwaysShootXTiles", 2)]);
     private static readonly IReadOnlyList<WiredFormChoice> choices_62 = Array.AsReadOnly<WiredFormChoice>([new("None", 0), new("CurrentLevel", 1), new("CurrentXp", 2), new("Progress", 4), new("ProgressPercentage", 8), new("XpRequired", 16), new("XpRemaining", 32), new("IsMaxed", 64), new("MaxLevel", 128)]);
     private static readonly IReadOnlyList<WiredFormChoice> choices_63 = Array.AsReadOnly<WiredFormChoice>([new("ManualInterpolation", 0), new("Linear", 1), new("Exponential", 2)]);
@@ -96,6 +96,20 @@ public static class WiredFormChoices
     private static readonly IReadOnlyList<WiredFormChoice> choices_79 = Array.AsReadOnly<WiredFormChoice>([new("TriggerText", 0), new("CustomMessage", 1)]);
 
     private static readonly IReadOnlyList<WiredFormChoice> choices_80 = Array.AsReadOnly<WiredFormChoice>([new("Small", 0), new("Medium", 1), new("Large", 2), new("ExtraLarge", 3)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_81 = Array.AsReadOnly<WiredFormChoice>([new("JoinsGroup", 0), new("LeavesGroup", 1)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_82 = Array.AsReadOnly<WiredFormChoice>([new("Linear", 1), new("EaseIn", 2), new("EaseOut", 3), new("EaseInOut", 4)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_83 = Array.AsReadOnly<WiredFormChoice>([new("Damage", 0), new("Poison", 1), new("Dizzy", 2), new("Flash", 3), new("Heal", 4), new("Shock", 5), new("LowHealth", 6), new("Clear", 8), new("Blur", 9)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_84 = Array.AsReadOnly<WiredFormChoice>([new("TurnOn", 0), new("TurnOff", 1)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_85 = Array.AsReadOnly<WiredFormChoice>([new("Circle", 0), new("Isometric", 1), new("IsometricAndSelectedObject", 2), new("IsometricAndObjectsInArea", 3)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_86 = Array.AsReadOnly<WiredFormChoice>([new("Hard", 0), new("Soft", 1), new("VerySoft", 2)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_87 = Array.AsReadOnly<WiredFormChoice>([new("Fast", 0), new("Slow", 1)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_88 = Array.AsReadOnly<WiredFormChoice>([new("Left", 0), new("Right", 1)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_89 = Array.AsReadOnly<WiredFormChoice>([new("None", 0), new("Next", 1), new("Timeout", 2), new("Replaced", 4), new("WiredClosed", 8), new("SpeakerLeft", 16)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_90 = Array.AsReadOnly<WiredFormChoice>([new("ConfiguredPack", 0), new("CustomTraxFurni", 1)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_91 = Array.AsReadOnly<WiredFormChoice>([new("Everyone", 0), new("CustomSelection", 1)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_92 = Array.AsReadOnly<WiredFormChoice>([new("Exists", 0), new("Absent", 1), new("Matches", 2)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_93 = Array.AsReadOnly<WiredFormChoice>([new("Everyone", 0), new("SameTeam", 1), new("Others", 2), new("Me", 3), new("OtherTeams", 4)]);
+    private static readonly IReadOnlyList<WiredFormChoice> choices_94 = Array.AsReadOnly<WiredFormChoice>([new("All", 0), new("Mine", 1), new("Others", 2)]);
 
     /// <summary>Gets named choices for a field; empty means no finite verified option set.</summary>
     /// <param name="definition">The form definition.</param>
@@ -227,6 +241,32 @@ public static class WiredFormChoices
             (WiredFormCategory.Addon, 1005, "column_2_width") => choices_80,
             (WiredFormCategory.Addon, 1005, "column_3_width") => choices_80,
             (WiredFormCategory.Addon, 1005, "column_4_width") => choices_80,
+            (WiredFormCategory.Trigger, 31, "event_type") => choices_81,
+            (WiredFormCategory.Action, 72, "easing") => choices_82,
+            (WiredFormCategory.Action, 75, "effect_type") => choices_83,
+            (WiredFormCategory.Action, 79, "action") => choices_84,
+            (WiredFormCategory.Action, 79, "light_shape") => choices_85,
+            (WiredFormCategory.Action, 79, "light_edge") => choices_86,
+            (WiredFormCategory.Action, 79, "transition") => choices_87,
+            (WiredFormCategory.Action, 80, "completion_operation") => choices_20,
+            (WiredFormCategory.Action, 80, "speaker_side") => choices_88,
+            (WiredFormCategory.Action, 80, "completion_reasons") => choices_89,
+            (WiredFormCategory.Action, 85, "pack_source") => choices_90,
+            (WiredFormCategory.Action, 85, "audience") => choices_91,
+            (WiredFormCategory.Addon, 2004, "visibility_1_mode") => choices_92,
+            (WiredFormCategory.Addon, 2004, "visibility_1_comparison") => choices_45,
+            (WiredFormCategory.Addon, 2004, "enable_1_mode") => choices_92,
+            (WiredFormCategory.Addon, 2004, "enable_1_comparison") => choices_45,
+            (WiredFormCategory.Addon, 2004, "visibility_2_mode") => choices_92,
+            (WiredFormCategory.Addon, 2004, "visibility_2_comparison") => choices_45,
+            (WiredFormCategory.Addon, 2004, "enable_2_mode") => choices_92,
+            (WiredFormCategory.Addon, 2004, "enable_2_comparison") => choices_45,
+            (WiredFormCategory.Addon, 2004, "visibility_3_mode") => choices_92,
+            (WiredFormCategory.Addon, 2004, "visibility_3_comparison") => choices_45,
+            (WiredFormCategory.Addon, 2004, "enable_3_mode") => choices_92,
+            (WiredFormCategory.Addon, 2004, "enable_3_comparison") => choices_45,
+            (WiredFormCategory.Addon, 2004, "user_restriction") => choices_93,
+            (WiredFormCategory.Addon, 2004, "pet_restriction") => choices_94,
             _ => []
         };
 
@@ -251,6 +291,7 @@ public static class WiredFormChoices
             (WiredFormCategory.Addon, 1203, "update_mask") => true,
             (WiredFormCategory.Addon, 1204, "update_mask") => true,
             (WiredFormCategory.Addon, 1205, "update_mask") => true,
+            (WiredFormCategory.Action, 80, "completion_reasons") => true,
             _ => false
         };
 }

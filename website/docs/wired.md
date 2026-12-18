@@ -109,8 +109,8 @@ Application/MCP operations: `wired.preferences.get` / `application_wired_prefere
 ## Typed configuration forms
 
 `WiredForm.Read(configuration)` copies a received `WiredConfig` into a concrete editor.
-`WiredFormRegistry.Definitions` covers 176 forms (177 registrations), negative aliases and
-569 named fields with constraints, dependencies and evidence. Named properties use enums for
+`WiredFormRegistry.Definitions` covers 218 forms (219 registrations), 18 negative aliases (236 type
+codes) and 807 named fields with constraints, dependencies and evidence. Named properties use enums for
 finite choices/flags. Unknown numeric values remain representable; `UnknownWiredForm` retains
 unknown forms. `ToUpdate()` returns the existing category save model and preserves untouched fields.
 
@@ -179,3 +179,27 @@ if (Wired.Contract.Contents is { ContractType: WiredContractContents.TypeReward 
 
 `wired.contract.open` requests contents; `wired.contract.update` saves and correlates the result by
 contract ID. Both have MCP tools using the `application_` prefix and underscores in place of dots.
+
+## Wired UI, cinematics, context menus and Trax
+
+`GetWiredUiConfiguration(furniId)` reads and `UpdateWiredUiConfiguration(data)` saves any of the
+five Wired UI furniture types (`Notification`, `Warning`, `Confirmation`, `Keyboard`,
+`CutsceneOptions`). `SendWiredUiInput(furniId, inputName, value)` submits an unprefixed input
+(`"primary"`, `"secondary"`, `"close"`, `"key_*"`, or a cutscene option ID/index) and awaits
+`WiredUIInputResult`; `CloseWiredUi(furniId)` requests closing an open window. Active windows are
+tracked on `Wired.ActiveUiWindows`, with events `OnWiredUiConfigurationOpened`, `OnWiredUiShown`,
+`OnWiredUiClosed` and `OnWiredUiInputResult`.
+
+`OnCinematicWired` receives batched camera, darkness and speech operations (`CinematicWired`).
+`CompleteCinematicSpeech(roomId, speechId, reason)` acknowledges cinematic dialogue and
+`SkipCinematic()` exits skippable camera control.
+
+`OnWiredClickFurniResponse` receives custom furniture context menus (positive floor IDs, negated
+wall IDs) alongside `WiredClickUserResponse` for users. `ClickWiredContextMenu(isUser, targetId,
+actionId)` invokes a custom context menu entry. `OnWiredPlayTraxSound` receives room Trax sample
+playback events, and `UpdateFurnitureRegionData(...)` saves furniture region bounds.
+
+Application/MCP operations: `wired.ui.configuration.get`, `wired.ui.configuration.update`,
+`wired.ui.input.send`, `wired.ui.close`, `wired.cinematic.speech.complete`, `wired.cinematic.skip`,
+`wired.context_menu.click` and `wired.regions.data.update` (prefix `application_`, dots become
+underscores).

@@ -681,11 +681,12 @@ public sealed record WiredClickUserResponse(int Index, bool OpenMenu)
             return new(index, openMenu) { FlashTrailingValue = 0, Actions = [] };
         if (count > 0 && p.Available > 0)
         {
+            WiredWire.RequireBoundedCount(count, p.Available, 7, nameof(Actions));
             var actions = new WiredClickUserAction[count];
             for (int i = 0; i < count; i++)
                 actions[i] = new WiredClickUserAction(p.ReadInt(), p.ReadString(), p.ReadBool());
             if (p.Available == 0)
-                return new(index, openMenu) { FlashTrailingValue = count, Actions = actions };
+                return new(index, openMenu) { FlashTrailingValue = count, Actions = Array.AsReadOnly(actions) };
         }
         if (p.Available == 0)
             return new(index, openMenu) { FlashTrailingValue = count };
@@ -697,6 +698,14 @@ public sealed record WiredClickUserResponse(int Index, bool OpenMenu)
 
     private static void ComposeFlash(WiredClickUserResponse value, in PacketWriter p)
     {
+        if (value.Actions is { } validated_actions)
+        {
+            foreach (WiredClickUserAction action in validated_actions)
+            {
+                ArgumentNullException.ThrowIfNull(action, nameof(Actions));
+                WiredWire.RequireString(action.Text, nameof(Actions), in p);
+            }
+        }
         p.WriteInt(value.Index);
         p.WriteBool(value.OpenMenu);
         if (value.Actions is { } actions)

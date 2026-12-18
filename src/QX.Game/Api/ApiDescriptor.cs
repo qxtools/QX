@@ -1296,4 +1296,25 @@ public static class ApiIds
     public const string WiredTradeCompleted = "wired.trade.completed";
     /// <summary>The id of the <c>wired.trade.notification</c> event, which publishes Wired trade transaction notifications.</summary>
     public const string WiredTradeNotification = "wired.trade.notification";
+    public const string WiredUiGetConfiguration = "wired.ui.configuration.get";
+    public const string WiredUiUpdateConfiguration = "wired.ui.configuration.update";
+    public const string WiredUiSendInput = "wired.ui.input.send";
+    public const string WiredUiClose = "wired.ui.close";
+    public const string WiredCinematicCompleteSpeech = "wired.cinematic.speech.complete";
+    public const string WiredCinematicSkip = "wired.cinematic.skip";
+    public const string WiredContextMenuClick = "wired.context_menu.click";
+    public const string WiredRegionUpdate = "wired.regions.data.update";
+    public const string WiredUiConfigurationOpened = "wired.ui.configuration.opened";
+    public const string WiredUiShown = "wired.ui.shown";
+    public const string WiredUiClosed = "wired.ui.closed";
+    public const string WiredUiInputResultReceived = "wired.ui.input.result";
+    public const string WiredCinematicReceived = "wired.cinematic.received";
+    public const string WiredFurniClickResponded = "wired.furni_click.responded";
+    public const string WiredTraxSoundPlayed = "wired.trax.sound_played";
+    public const string WiredFurniTransparencyUpdated = "wired.visualization.furni.transparency_updated";
+    public const string WiredFurniHighlightUpdated = "wired.visualization.furni.highlight_updated";
+    public const string WiredFurniVisualizationStateUpdated = "wired.visualization.furni.state_updated";
+    public const string WiredUserTransparencyUpdated = "wired.visualization.user.transparency_updated";
+    public const string WiredUserHighlightUpdated = "wired.visualization.user.highlight_updated";
+    public const string WiredUserVisualizationStateUpdated = "wired.visualization.user.state_updated";
 }

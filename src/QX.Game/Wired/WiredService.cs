@@ -98,6 +98,7 @@ internal sealed partial class WiredService : IGameFeature
         trade_cancelled = new(observer_error);
         trade_completed = new(observer_error);
         trade_notification = new(observer_error);
+        init_subsystem_events(observer_error);
 
         try
         {
@@ -197,6 +198,22 @@ internal sealed partial class WiredService : IGameFeature
                     WiredDescriptors.LinkNetworkDelete, delete_link_network),
                 new ApiCall<WiredLinkNetworkRequest, WiredLinkConnections>(
                     WiredDescriptors.LinkConnectionsGet, get_link_connections),
+                new ApiCall<WiredUiConfigurationGetRequest, WiredUIConfiguration>(
+                    WiredDescriptors.UiConfigurationGet, get_ui_configuration),
+                new ApiCall<WiredUiConfigurationUpdateRequest, WiredUIUpdateResult>(
+                    WiredDescriptors.UiConfigurationUpdate, update_ui_configuration),
+                new ApiCall<WiredUiInputRequest, WiredUIInputResult>(
+                    WiredDescriptors.UiInputSend, send_ui_input),
+                new ApiCall<WiredUiCloseRequest, WiredDispatchResult>(
+                    WiredDescriptors.UiClose, close_ui),
+                new ApiCall<WiredCinematicSpeechCompleteRequest, WiredDispatchResult>(
+                    WiredDescriptors.CinematicSpeechComplete, complete_cinematic_speech),
+                new ApiCall<WiredCommandRequest, WiredDispatchResult>(
+                    WiredDescriptors.CinematicSkip, skip_cinematic),
+                new ApiCall<WiredContextMenuClickRequest, WiredDispatchResult>(
+                    WiredDescriptors.ContextMenuClick, click_context_menu),
+                new ApiCall<WiredRegionUpdateRequest, WiredDispatchResult>(
+                    WiredDescriptors.RegionUpdate, update_region_data),
                 new ApiCall<WiredPreferencesSetRequest, WiredDispatchResult>(
                     WiredDescriptors.PreferencesSet, SetPreferences),
                 new ApiCall<WiredChestRequest, WiredDispatchResult>(
@@ -274,7 +291,20 @@ internal sealed partial class WiredService : IGameFeature
                 Event(WiredDescriptors.TradeItemsUpdated, trade_items_updated),
                 Event(WiredDescriptors.TradeCancelled, trade_cancelled),
                 Event(WiredDescriptors.TradeCompleted, trade_completed),
-                Event(WiredDescriptors.TradeNotification, trade_notification)
+                Event(WiredDescriptors.TradeNotification, trade_notification),
+                Event(WiredDescriptors.UiConfigurationOpened, ui_configuration_opened),
+                Event(WiredDescriptors.UiShown, ui_shown),
+                Event(WiredDescriptors.UiClosed, ui_closed),
+                Event(WiredDescriptors.UiInputResultReceived, ui_input_result_received),
+                Event(WiredDescriptors.CinematicReceived, cinematic_received),
+                Event(WiredDescriptors.FurniClickResponded, furni_click_responded),
+                Event(WiredDescriptors.TraxSoundPlayed, trax_sound_played),
+                Event(WiredDescriptors.FurniTransparencyUpdated, furni_transparency_updated),
+                Event(WiredDescriptors.FurniHighlightUpdated, furni_highlight_updated),
+                Event(WiredDescriptors.FurniVisualizationStateUpdated, furni_visualization_state_updated),
+                Event(WiredDescriptors.UserTransparencyUpdated, user_transparency_updated),
+                Event(WiredDescriptors.UserHighlightUpdated, user_highlight_updated),
+                Event(WiredDescriptors.UserVisualizationStateUpdated, user_visualization_state_updated)
             ]);
             wired.StateChanged += OnStateChanged;
         }
@@ -1836,6 +1866,9 @@ internal sealed partial class WiredService : IGameFeature
                 when update.Value is WiredTradeTransactionNotification value:
                 Publish(trade_notification, update, received_at, value);
                 break;
+            default:
+                publish_subsystem_event(update, received_at);
+                break;
         }
     }
 
@@ -1895,6 +1928,19 @@ internal sealed partial class WiredService : IGameFeature
         WiredStateChangeKind.LeaderboardsReceived => WiredChangeKind.LeaderboardsReceived,
         WiredStateChangeKind.LeaderboardChunkUpdated => WiredChangeKind.LeaderboardChunkUpdated,
         WiredStateChangeKind.LeaderboardSubscriptionChanged => WiredChangeKind.LeaderboardSubscriptionChanged,
+        WiredStateChangeKind.UiConfigurationOpened => WiredChangeKind.UiConfigurationOpened,
+        WiredStateChangeKind.UiShown => WiredChangeKind.UiShown,
+        WiredStateChangeKind.UiClosed => WiredChangeKind.UiClosed,
+        WiredStateChangeKind.UiInputResultReceived => WiredChangeKind.UiInputResultReceived,
+        WiredStateChangeKind.CinematicReceived => WiredChangeKind.CinematicReceived,
+        WiredStateChangeKind.FurniClickResponded => WiredChangeKind.FurniClickResponded,
+        WiredStateChangeKind.TraxSoundPlayed => WiredChangeKind.TraxSoundPlayed,
+        WiredStateChangeKind.FurniTransparencyUpdated => WiredChangeKind.FurniTransparencyUpdated,
+        WiredStateChangeKind.FurniHighlightUpdated => WiredChangeKind.FurniHighlightUpdated,
+        WiredStateChangeKind.FurniVisualizationStateUpdated => WiredChangeKind.FurniVisualizationStateUpdated,
+        WiredStateChangeKind.UserTransparencyUpdated => WiredChangeKind.UserTransparencyUpdated,
+        WiredStateChangeKind.UserHighlightUpdated => WiredChangeKind.UserHighlightUpdated,
+        WiredStateChangeKind.UserVisualizationStateUpdated => WiredChangeKind.UserVisualizationStateUpdated,
         WiredStateChangeKind.Reset => WiredChangeKind.Reset,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
@@ -2256,6 +2302,7 @@ internal sealed partial class WiredService : IGameFeature
         trade_cancelled.Dispose();
         trade_completed.Dispose();
         trade_notification.Dispose();
+        dispose_subsystem_events();
     }
 
     private void ThrowIfDisposed() =>
