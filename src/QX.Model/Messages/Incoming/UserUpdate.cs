@@ -11,7 +11,33 @@ public sealed record UserUpdate(IReadOnlyList<AvatarStatus> Updates) : IParserCo
     public static UserUpdate Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
-    private static UserUpdate ParseFlash(in PacketReader p) => new(p.ParseArray<AvatarStatus>());
+    private static UserUpdate ParseFlash(in PacketReader p)
+    {
+        if (Html5Wire.Applies(in p))
+            return new(ParseEntries(in p, true));
+
+        int saved = p.Pos;
+        try
+        {
+            AvatarStatus[] modern = ParseEntries(in p, true);
+            if (p.Available == 0)
+                return new(modern);
+        }
+        catch
+        {
+        }
+        p.Pos = saved;
+        return new(ParseEntries(in p, false));
+    }
+
+    private static AvatarStatus[] ParseEntries(in PacketReader p, bool readTrailing)
+    {
+        int count = p.ReadLength();
+        var entries = new AvatarStatus[count];
+        for (int i = 0; i < count; i++)
+            entries[i] = AvatarStatus.Parse(in p, readTrailing);
+        return entries;
+    }
 
     /// <summary>Composes the message into a packet.</summary>
     /// <param name="p">The packet writer.</param>

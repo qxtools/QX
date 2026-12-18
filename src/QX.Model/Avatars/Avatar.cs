@@ -128,7 +128,9 @@ public abstract class Avatar : IParserComposer<Avatar>
     /// <param name="p">The packet to read from.</param>
     /// <returns>The parsed avatar.</returns>
     /// <exception cref="Exception">Thrown when the avatar type is not recognized.</exception>
-    public static Avatar Parse(in PacketReader p)
+    public static Avatar Parse(in PacketReader p) => Parse(in p, false);
+
+    internal static Avatar Parse(in PacketReader p, bool flashTrailingInt)
     {
         Id id = p.ReadId();
         string name = p.ReadString();
@@ -141,7 +143,7 @@ public abstract class Avatar : IParserComposer<Avatar>
 
         Avatar avatar = type switch
         {
-            AvatarType.User => new User(id, index, in p),
+            AvatarType.User => new User(id, index, in p, flashTrailingInt),
             AvatarType.Pet => new Pet(id, index, in p),
             AvatarType.PublicBot or AvatarType.PrivateBot => new Bot(type, id, index, in p),
             _ => throw new Exception($"Unknown avatar type: {type}.")
@@ -208,7 +210,7 @@ public sealed class User : Avatar
     /// <param name="index">The user's room index.</param>
     public User(Id id, int index) : base(AvatarType.User, id, index) { }
 
-    internal User(Id id, int index, in PacketReader p) : this(id, index)
+    internal User(Id id, int index, in PacketReader p, bool flashTrailingInt = false) : this(id, index)
     {
         Gender = Genders.Parse(p.ReadString());
         GroupId = p.ReadId();
@@ -220,6 +222,8 @@ public sealed class User : Avatar
         if (!Html5Wire.Applies(in p))
         {
             BadgeRank = p.ReadInt();
+            if (flashTrailingInt)
+                Html5TrailingValue = p.ReadInt();
             return;
         }
         Html5LeadingValue = p.ReadString();
@@ -228,7 +232,6 @@ public sealed class User : Avatar
         Html5TrailingValue = p.ReadInt();
     }
 
-    /// <inheritdoc/>
     public override void Compose(in PacketWriter p)
     {
         base.Compose(in p);
@@ -242,6 +245,8 @@ public sealed class User : Avatar
         if (!Html5Wire.Applies(in p))
         {
             p.WriteInt(BadgeRank);
+            if (Html5TrailingValue is int trailing)
+                p.WriteInt(trailing);
             return;
         }
         p.WriteString(Html5LeadingValue ?? "");

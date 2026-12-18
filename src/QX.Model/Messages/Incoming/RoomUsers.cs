@@ -11,7 +11,33 @@ public sealed record RoomUsers(IReadOnlyList<Avatar> Avatars) : IParserComposer<
     public static RoomUsers Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
-    private static RoomUsers ParseFlash(in PacketReader p) => new(p.ParseArray<Avatar>());
+    private static RoomUsers ParseFlash(in PacketReader p)
+    {
+        if (Html5Wire.Applies(in p))
+            return new(p.ParseArray<Avatar>());
+
+        int saved = p.Pos;
+        try
+        {
+            Avatar[] modern = ParseAvatars(in p, true);
+            if (p.Available == 0)
+                return new(modern);
+        }
+        catch
+        {
+        }
+        p.Pos = saved;
+        return new(ParseAvatars(in p, false));
+    }
+
+    private static Avatar[] ParseAvatars(in PacketReader p, bool flashTrailingInt)
+    {
+        int count = p.ReadLength();
+        var avatars = new Avatar[count];
+        for (int i = 0; i < count; i++)
+            avatars[i] = Avatar.Parse(in p, flashTrailingInt);
+        return avatars;
+    }
 
     /// <summary>Composes the message into a packet.</summary>
     /// <param name="p">The packet writer.</param>

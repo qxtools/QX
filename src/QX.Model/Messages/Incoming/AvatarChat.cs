@@ -84,7 +84,7 @@ public sealed record AvatarChat(
         int? bubble_width = p.Available >= 4 ? p.ReadInt() : null;
         bool? hide_username = p.Available >= 1 ? p.ReadBool() : null;
         Point? location = p.Available >= 8 ? Point.Parse(in p) : null;
-        int? trailing_value = location is not null && Html5Wire.Applies(in p) && p.Available >= 4 ? p.ReadInt() : null;
+        int? trailing_value = location is not null && p.Available >= 4 ? p.ReadInt() : null;
         return new AvatarChat(index, message, gesture, bubble_style, links, tracking_id, ChatType.Talk, chat_id, bubble_width,
             hide_username, location)
         {
@@ -129,7 +129,7 @@ public sealed record AvatarChat(
                     if (value.Location is { } location)
                     {
                         location.Compose(in p);
-                        if (Html5Wire.Applies(in p) && value.Html5TrailingValue is int trailing_value)
+                        if (value.Html5TrailingValue is int trailing_value)
                             p.WriteInt(trailing_value);
                     }
                 }

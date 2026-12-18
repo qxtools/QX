@@ -149,7 +149,7 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
     /// <summary>Initializes a new instance of the <see cref="AvatarStatus"/> class with no fragments.</summary>
     public AvatarStatus() { }
 
-    private AvatarStatus(in PacketReader p)
+    private AvatarStatus(in PacketReader p, bool readTrailing)
     {
         Index = p.ReadInt();
         Location = p.Parse<Tile>();
@@ -157,16 +157,14 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
         Direction = p.ReadInt();
         JumpingPower = p.ReadInt();
         ParseStatus(p.ReadString());
-        if (Html5Wire.Applies(in p))
+        if (readTrailing)
             Html5TrailingValue = p.ReadInt();
     }
 
-    /// <summary>Reads a status entry from a packet.</summary>
-    /// <param name="p">The packet to read from.</param>
-    public static AvatarStatus Parse(in PacketReader p) => new(in p);
+    public static AvatarStatus Parse(in PacketReader p) => new(in p, Html5Wire.Applies(in p));
 
-    /// <summary>Writes the status entry to a packet, rebuilding the status string from <see cref="Fragments"/>.</summary>
-    /// <param name="p">The packet to write to.</param>
+    internal static AvatarStatus Parse(in PacketReader p, bool readTrailing) => new(in p, readTrailing);
+
     public void Compose(in PacketWriter p)
     {
         p.WriteInt(Index);
@@ -177,7 +175,7 @@ public sealed class AvatarStatus : IParserComposer<AvatarStatus>
         p.WriteInt(Direction);
         p.WriteInt(JumpingPower);
         p.WriteString(CompileStatus());
-        if (Html5Wire.Applies(in p))
+        if (Html5Wire.Applies(in p) || Html5TrailingValue.HasValue)
             p.WriteInt(Html5TrailingValue ?? 0);
     }
 
