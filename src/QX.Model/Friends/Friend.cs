@@ -2,18 +2,12 @@ using Qx.Protocol;
 
 namespace Qx.Model;
 
-/// <summary>Specifies the relationship the local user has set on a friend.</summary>
-/// <remarks>The values match <see cref="RelationshipType"/>.</remarks>
 public enum Relation
 {
-    /// <summary>No relationship.</summary>
-    None,
-    /// <summary>Heart.</summary>
-    Heart,
-    /// <summary>Smile.</summary>
-    Smile,
-    /// <summary>Skull, which the client calls bobba.</summary>
-    Skull
+    None = 0,
+    Heart = 1,
+    Smile = 2,
+    Skull = 3
 }
 
 /// <summary>Represents a user on the local user's friend list.</summary>

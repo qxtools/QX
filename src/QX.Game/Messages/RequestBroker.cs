@@ -793,8 +793,21 @@ public sealed class RequestBroker : GameStateManager
                 throw new RequestDisconnectedException(out_name, in_name);
             }
             cancellation_token.ThrowIfCancellationRequested();
+        }
+
+        try
+        {
             send(cancellation_token);
-            _last_request_ticks[outgoing_header] = _clock.Timestamp();
+        }
+        catch (InvalidOperationException) when (connection_closed.IsCancellationRequested)
+        {
+            throw new RequestDisconnectedException(out_name, in_name);
+        }
+
+        lock (_connection_sync)
+        {
+            if (!_connection_unavailable && _connection_closed.Token == connection_closed)
+                _last_request_ticks[outgoing_header] = _clock.Timestamp();
         }
         reservation.Dispose();
         return await completion.Task;

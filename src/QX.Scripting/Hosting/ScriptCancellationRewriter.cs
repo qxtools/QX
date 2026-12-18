@@ -60,21 +60,75 @@ internal sealed class ScriptCancellationRewriter : CSharpSyntaxRewriter
         return changed ? tree.WithRootAndOptions(next, tree.Options) : tree;
     }
 
-    public static CSharpCompilation RewriteInPlace(CSharpCompilation compilation, SyntaxTree rootTree, out bool changed)
+    public static CSharpCompilation RewriteInPlace(
+        CSharpCompilation compilation,
+        SyntaxTree rootTree,
+        string? directory,
+        out bool changed)
     {
         INamedTypeSymbol? taskSymbol = compilation.GetTypeByMetadataName("System.Threading.Tasks.Task");
         INamedTypeSymbol? threadSymbol = compilation.GetTypeByMetadataName("System.Threading.Thread");
-        SemanticModel model = compilation.GetSemanticModel(rootTree, ignoreAccessibility: false);
-        var rewriter = new ScriptCancellationRewriter(model, taskSymbol, threadSymbol);
-        SyntaxNode next = rewriter.Visit(rootTree.GetRoot())!;
-        if (!rewriter._changed)
+        if (compilation.SyntaxTrees.Length == 1)
+        {
+            SemanticModel model = compilation.GetSemanticModel(rootTree, ignoreAccessibility: false);
+            var rewriter = new ScriptCancellationRewriter(model, taskSymbol, threadSymbol);
+            SyntaxNode next = rewriter.Visit(rootTree.GetRoot())!;
+            if (!rewriter._changed)
+            {
+                changed = false;
+                return compilation;
+            }
+            changed = true;
+            SyntaxTree updated = rootTree.WithRootAndOptions(next, rootTree.Options);
+            return compilation.ReplaceSyntaxTree(rootTree, updated);
+        }
+
+        var snapshot = new Dictionary<string, string>(
+            OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        SyntaxTree? updatedRoot = null;
+        bool loadedChanged = false;
+        foreach (SyntaxTree tree in compilation.SyntaxTrees)
+        {
+            SemanticModel model = compilation.GetSemanticModel(tree, ignoreAccessibility: false);
+            var rewriter = new ScriptCancellationRewriter(model, taskSymbol, threadSymbol);
+            SyntaxNode originalRoot = tree.GetRoot();
+            SyntaxNode nextRoot = rewriter.Visit(originalRoot)!;
+            if (ReferenceEquals(tree, rootTree))
+            {
+                if (rewriter._changed)
+                    updatedRoot = tree.WithRootAndOptions(nextRoot, tree.Options);
+            }
+            else if (!string.IsNullOrEmpty(tree.FilePath))
+            {
+                if (rewriter._changed)
+                {
+                    loadedChanged = true;
+                    snapshot[tree.FilePath] = nextRoot.ToFullString();
+                }
+                else
+                {
+                    snapshot[tree.FilePath] = originalRoot.ToFullString();
+                }
+            }
+        }
+
+        if (updatedRoot is null && !loadedChanged)
         {
             changed = false;
             return compilation;
         }
+
         changed = true;
-        SyntaxTree updated = rootTree.WithRootAndOptions(next, rootTree.Options);
-        return compilation.ReplaceSyntaxTree(rootTree, updated);
+        CSharpCompilation result = compilation;
+        if (loadedChanged)
+        {
+            CSharpCompilationOptions options = result.Options.WithSourceReferenceResolver(
+                new ScriptSourceResolver(directory, snapshot));
+            result = result.WithOptions(options);
+        }
+        if (updatedRoot is not null)
+            result = result.ReplaceSyntaxTree(rootTree, updatedRoot);
+        return result;
     }
 
     public override SyntaxNode? VisitWhileStatement(WhileStatementSyntax node)

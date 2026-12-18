@@ -213,7 +213,7 @@ public sealed record FriendFollowRequest(Id FriendId);
 /// <param name="Relationship">The relationship marker to set.</param>
 public sealed record FriendRelationshipSetRequest(
     Id FriendId,
-    RelationshipType Relationship);
+    Relation Relationship);
 
 /// <summary>Represents the receipt for a messenger operation that was sent.</summary>
 /// <remarks>

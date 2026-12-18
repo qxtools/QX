@@ -254,6 +254,7 @@ public static class GameApiTools
                 hints.Destructive,
                 hints.Idempotent,
                 hints.OpenWorld),
+            Capability = hints.ReadOnly ? McpCapability.None : McpCapability.Execute,
             Handler = async (args, cancellation_token) =>
             {
                 object request = GameJson.Deserialize(args, descriptor);

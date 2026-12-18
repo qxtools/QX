@@ -24,6 +24,7 @@ public sealed class FriendManager : GameStateManager
 {
     private static readonly TimeSpan request_lease = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan init_cooldown = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan recovery_grace = TimeSpan.FromSeconds(5);
     private readonly object _sync = new();
     private readonly object _publication_sync = new();
     private readonly TimeProvider _time_provider;
@@ -43,9 +44,13 @@ public sealed class FriendManager : GameStateManager
     private int _normal_limit;
     private int _extended_limit;
     private bool _recovery_pending;
+    private long _recovery_started_at;
     private long _recovery_retired_epoch;
     private long _recovery_active_epoch;
     private long? _retired_request_epoch;
+    private bool _retired_had_fragments;
+    private bool _discarding_retired_init;
+    private long _discarding_retired_init_at;
     private long _fragment_request_epoch;
     private long _request_epoch;
     private long? _last_init_answer;
@@ -454,22 +459,19 @@ public sealed class FriendManager : GameStateManager
             expected_session,
             cancellation_token);
 
-    /// <summary>Sets the relationship shown for a friend.</summary>
-    /// <param name="friendId">The user id of the friend.</param>
-    /// <param name="relationship">The relationship to show.</param>
-    public void SetRelationship(Id friendId, RelationshipType relationship) =>
+    public void SetRelationship(Id friendId, Relation relationship) =>
         SetRelationshipCore(friendId, relationship, null, default);
 
     internal void SetRelationship(
         Id friend_id,
-        RelationshipType relationship,
+        Relation relationship,
         Session expected_session,
         CancellationToken cancellation_token) =>
         SetRelationshipCore(friend_id, relationship, expected_session, cancellation_token);
 
     private void SetRelationshipCore(
         Id friend_id,
-        RelationshipType relationship,
+        Relation relationship,
         Session? expected_session,
         CancellationToken cancellation_token) =>
         Send(
@@ -519,14 +521,25 @@ public sealed class FriendManager : GameStateManager
             if (_is_loaded && (!force_refresh || HotelStillCoolingDown()))
                 return _friends.Values.ToArray();
             if (_recovery_pending)
-                throw RecoveryError();
+            {
+                if (!CanClearRecovery())
+                    throw RecoveryError();
+                ClearRecoveryState();
+            }
 
             if (_load_operation is { Waiters: 0 } inactive &&
-                inactive.IsExpired(request_lease) &&
-                !inactive.HasResponse)
+                inactive.IsExpired(request_lease))
             {
                 _load_operation = null;
-                RetireRequest(inactive.Epoch);
+                if (inactive.HasResponse)
+                {
+                    _pending_deltas.Clear();
+                    AbortGeneration();
+                }
+                else
+                {
+                    RetireRequest(inactive.Epoch, false);
+                }
             }
             if (_load_operation is null)
             {
@@ -592,10 +605,19 @@ public sealed class FriendManager : GameStateManager
         {
             lock (_sync)
             {
-                if (ReferenceEquals(_load_operation, operation) && operation.Waiters == 1 && !operation.HasResponse)
+                if (ReferenceEquals(_load_operation, operation) && operation.Waiters == 1)
                 {
-                    _load_operation = null;
-                    RetireRequest(operation.Epoch);
+                    if (!operation.HasResponse)
+                    {
+                        _load_operation = null;
+                        RetireRequest(operation.Epoch, false);
+                    }
+                    else if (operation.IsExpired(request_lease))
+                    {
+                        _load_operation = null;
+                        _pending_deltas.Clear();
+                        AbortGeneration();
+                    }
                 }
             }
             throw;
@@ -650,27 +672,33 @@ public sealed class FriendManager : GameStateManager
 
     private void ApplyInit(MessengerInit init)
     {
-        IReadOnlyCollection<Friend>? published = null;
-        long published_generation = -1;
-        long published_request_epoch = -1;
         lock (_sync)
         {
-            BeginGeneration(-1, TakeRequestEpoch());
-            _discard_until_zero = false;
             _last_init_answer = _time_provider.GetTimestamp();
-            if (_load_operation is { } active)
-                active.Touch();
             _user_limit = init.UserLimit;
             _normal_limit = init.NormalLimit;
             _extended_limit = init.ExtendedLimit;
             _categories.Clear();
             _categories.AddRange(init.Categories);
-            _revision++;
+            if (_load_operation is null && _retired_request_epoch is not null)
+            {
+                _retired_request_epoch = null;
+                _retired_had_fragments = false;
+                _discarding_retired_init = true;
+                _discarding_retired_init_at = _time_provider.GetTimestamp();
+                AbortGeneration();
+            }
+            else
+            {
+                _discarding_retired_init = false;
+                BeginGeneration(-1, TakeRequestEpoch());
+                _discard_until_zero = false;
+                if (_load_operation is { } active)
+                    active.Touch();
+            }
         }
 
         Initialized?.Invoke();
-        if (published is not null)
-            PublishLoaded(published_generation, published_request_epoch);
     }
 
     private void ApplyFragment(FriendListFragment fragment)
@@ -682,12 +710,25 @@ public sealed class FriendManager : GameStateManager
         long published_request_epoch = -1;
         lock (_sync)
         {
+            if (_discarding_retired_init)
+            {
+                if (_time_provider.GetElapsedTime(_discarding_retired_init_at) >= recovery_grace)
+                {
+                    _discarding_retired_init = false;
+                }
+                else
+                {
+                    if (fragment.Total == 0 || fragment.Index == fragment.Total - 1)
+                        _discarding_retired_init = false;
+                    return;
+                }
+            }
             if (_discard_until_zero)
             {
-                if (fragment.Index != 0 &&
-                    _retired_request_epoch is null &&
-                    !_recovery_pending)
+                if (fragment.Index != 0)
                 {
+                    if (_recovery_pending)
+                        _recovery_started_at = _time_provider.GetTimestamp();
                     return;
                 }
                 BeginGeneration(fragment.Total, TakeRequestEpoch());
@@ -714,7 +755,7 @@ public sealed class FriendManager : GameStateManager
             }
 
             if (_load_operation is { } active)
-                active.Touch();
+                active.Touch(received_fragment: true);
             if (fragment.Total == 0)
             {
                 published = PublishSnapshot();
@@ -924,13 +965,31 @@ public sealed class FriendManager : GameStateManager
         if (_retired_request_epoch is not { } retired)
             return CurrentRequestEpoch();
 
+        bool had_fragments = _retired_had_fragments;
         _retired_request_epoch = null;
-        return retired;
+        _retired_had_fragments = false;
+        return had_fragments ? retired : CurrentRequestEpoch();
     }
 
-    private void RetireRequest(long request_epoch)
+    private void RetireRequest(long request_epoch, bool had_fragments)
     {
         _retired_request_epoch = request_epoch;
+        _retired_had_fragments = had_fragments;
+        _pending_deltas.Clear();
+        AbortGeneration();
+    }
+
+    private bool CanClearRecovery() =>
+        _pending_fragments.Count == 0 &&
+        !_is_loading &&
+        _time_provider.GetElapsedTime(_recovery_started_at) >= recovery_grace;
+
+    private void ClearRecoveryState()
+    {
+        _recovery_pending = false;
+        _retired_request_epoch = null;
+        _retired_had_fragments = false;
+        _discarding_retired_init = false;
         _pending_deltas.Clear();
         AbortGeneration();
     }
@@ -977,6 +1036,7 @@ public sealed class FriendManager : GameStateManager
             return;
 
         _recovery_pending = true;
+        _recovery_started_at = _time_provider.GetTimestamp();
         _recovery_retired_epoch = retired_epoch;
         _recovery_active_epoch = active_epoch;
         operation.Completion.TrySetException(RecoveryError());
@@ -1007,8 +1067,12 @@ public sealed class FriendManager : GameStateManager
                 _extended_limit = 0;
                 _expected_fragments = -1;
                 _retired_request_epoch = null;
+                _retired_had_fragments = false;
+                _discarding_retired_init = false;
+                _discarding_retired_init_at = 0;
                 _fragment_request_epoch = 0;
                 _recovery_pending = false;
+                _recovery_started_at = 0;
                 _last_init_answer = null;
                 _generation++;
                 _revision++;

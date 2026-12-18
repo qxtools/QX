@@ -82,24 +82,13 @@ public partial class ScriptGlobals
         },
         Ct);
 
-    /// <summary>
-    /// Sets the relationship shown against a friend, which is the heart, smile or bobba the client
-    /// draws on their entry.
-    /// </summary>
-    /// <param name="friendId">The id of the friend.</param>
-    /// <param name="relationship">The relationship to show, or <see cref="RelationshipType.None"/> to clear it.</param>
-    public void SetRelationship(Id friendId, RelationshipType relationship) =>
+    public void SetRelationship(Id friendId, Relation relationship) =>
         _application.Invoke<FriendRelationshipSetRequest, FriendOperationResult>(
             ApiIds.FriendRelationshipSet,
             new FriendRelationshipSetRequest(friendId, relationship),
             Ct);
 
-    /// <summary>Sets the relationship shown against a friend, by name.</summary>
-    /// <param name="name">The friend's name.</param>
-    /// <param name="relationship">The relationship to show.</param>
-    /// <exception cref="ArgumentException">Thrown when <paramref name="name"/> is <see langword="null"/> or empty.</exception>
-    /// <exception cref="InvalidOperationException">Thrown when there is no friend by that name in the cached friend list.</exception>
-    public void SetRelationship(string name, RelationshipType relationship)
+    public void SetRelationship(string name, Relation relationship)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         Friend friend = Game.Friends.FriendByName(name)

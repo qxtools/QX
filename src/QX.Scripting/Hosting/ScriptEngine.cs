@@ -272,7 +272,7 @@ public static class ScriptEngine
             ? ScriptAnalyzer.AnalyzeDirect(baseComp, messageNames, CancellationToken.None)
             : [];
 
-        CSharpCompilation emitComp = ScriptCancellationRewriter.RewriteInPlace(baseComp, originalTree, out bool semanticRewritten);
+        CSharpCompilation emitComp = ScriptCancellationRewriter.RewriteInPlace(baseComp, originalTree, directory, out bool semanticRewritten);
         using var pe = new MemoryStream(Math.Max(16384, code.Length * 2));
         using var pdb = new MemoryStream(Math.Max(8192, code.Length));
         EmitResult semanticEmit = emitComp.Emit(pe, pdb, options: emit_options);

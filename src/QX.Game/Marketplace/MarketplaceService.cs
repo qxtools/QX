@@ -13,11 +13,15 @@ internal sealed class MarketplaceService : IGameFeature
 {
     private const int event_page_size = 100;
     private const int maximum_page_size = 250;
+    private static readonly TimeSpan orphan_window = TimeSpan.FromSeconds(5);
     private readonly IInterceptor interceptor;
     private readonly GameState game;
     private readonly MarketplaceManager marketplace;
     private readonly GameMessageSender messages;
     private readonly TimeProvider time_provider;
+    private readonly object orphan_sync = new();
+    private readonly Dictionary<MessageKey, OrphanChannel> orphan_channels = [];
+    private Session? orphan_session;
     private readonly GameEvent<MarketplaceChanged> changed;
     private readonly GameEvent<MarketplaceConfigurationChanged> configuration_changed;
     private readonly GameEvent<MarketplaceEligibilityChanged> eligibility_changed;
@@ -279,7 +283,7 @@ internal sealed class MarketplaceService : IGameFeature
             outgoing,
             MessageContracts.Marketplace.Offers.SearchResult,
             MarketplaceStateChangeKind.Search,
-            null,
+            response => MatchesSearch(request, response),
             MarketplaceManager.SnapshotOf,
             MarketplaceManager.Equivalent,
             request.TimeoutMilliseconds,
@@ -603,40 +607,275 @@ internal sealed class MarketplaceService : IGameFeature
         where TState : class
     {
         long started = time_provider.GetTimestamp();
-        using var commit = new MarketplaceStateCommit(
-            marketplace,
-            interceptor,
-            session,
-            kind);
-        TResponse response = await game.Requests.RequestAsync(
-            request_contract,
-            request,
-            response_contract,
-            session,
-            match: value =>
-                ReferenceEquals(interceptor.Session, session) &&
-                (response_match?.Invoke(value) ?? true),
-            timeout_ms: timeout_milliseconds,
-            block: false,
-            cancellation_token: cancellation_token,
-            max_attempts: max_attempts).ConfigureAwait(false);
-        TState expected = snapshot(response);
-        TimeSpan remaining = TimeSpan.FromMilliseconds(timeout_milliseconds) -
-            time_provider.GetElapsedTime(started);
-        if (remaining <= TimeSpan.Zero)
-            remaining = TimeSpan.FromMilliseconds(1);
-        MarketplaceStateUpdate update = await commit.WaitAsync(
-            candidate =>
-                candidate.Value is TState value &&
-                (equivalent?.Invoke(value, expected) ??
-                    EqualityComparer<TState>.Default.Equals(value, expected)),
-            remaining,
-            cancellation_token).ConfigureAwait(false);
-        RequireCurrentState(session);
-        return update.Value is TState result
-            ? new MarketplaceCommitted<TState>(result, update.State)
-            : throw new InvalidOperationException(
-                "The committed marketplace response changed type.");
+        MessageKey tracked_key = TrackedContractKey(kind);
+        bool track_orphans = !tracked_key.IsEmpty;
+        OrphanChannel? channel = track_orphans ? GetOrphanChannel(session, tracked_key) : null;
+        if (channel is not null)
+        {
+            using var gate_timeout = new CancellationTokenSource(
+                TimeSpan.FromMilliseconds(timeout_milliseconds),
+                time_provider);
+            using CancellationTokenSource gate_cancellation =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    cancellation_token,
+                    gate_timeout.Token);
+            try
+            {
+                await channel.Gate.WaitAsync(gate_cancellation.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (
+                gate_timeout.IsCancellationRequested &&
+                !cancellation_token.IsCancellationRequested)
+            {
+                throw new RequestTimeoutException(
+                    request_contract.Key.Value,
+                    response_contract.Key.Value,
+                    timeout_milliseconds);
+            }
+        }
+
+        try
+        {
+            int sent_attempts = 0;
+            bool received_response = false;
+            if (track_orphans)
+                EnterTrackedRequest(session, tracked_key);
+            try
+            {
+                int request_timeout = RemainingMilliseconds(started, timeout_milliseconds);
+                using var commit = new MarketplaceStateCommit(
+                    marketplace,
+                    interceptor,
+                    session,
+                    kind);
+                TResponse response = await game.Requests.RequestAsync(
+                    request_contract,
+                    request,
+                    response_contract,
+                    session,
+                    match: value =>
+                    {
+                        if (!ReferenceEquals(interceptor.Session, session))
+                            return false;
+                        bool matches = response_match?.Invoke(value) ?? true;
+                        if (track_orphans)
+                        {
+                            if (!matches)
+                            {
+                                TryConsumeOrphan(session, tracked_key);
+                                return false;
+                            }
+                            if (TryConsumeOrphan(session, tracked_key))
+                                return false;
+                        }
+                        return matches;
+                    },
+                    timeout_ms: request_timeout,
+                    block: false,
+                    cancellation_token: cancellation_token,
+                    max_attempts: max_attempts,
+                    dispatch_guard: track_orphans
+                        ? () => Interlocked.Increment(ref sent_attempts)
+                        : null).ConfigureAwait(false);
+                received_response = true;
+                TState expected = snapshot(response);
+                TimeSpan remaining = TimeSpan.FromMilliseconds(timeout_milliseconds) -
+                    time_provider.GetElapsedTime(started);
+                if (remaining <= TimeSpan.Zero)
+                    remaining = TimeSpan.FromMilliseconds(1);
+                MarketplaceStateUpdate update = await commit.WaitAsync(
+                    candidate =>
+                        candidate.Value is TState value &&
+                        (equivalent?.Invoke(value, expected) ??
+                            EqualityComparer<TState>.Default.Equals(value, expected)),
+                    remaining,
+                    cancellation_token).ConfigureAwait(false);
+                RequireCurrentState(session);
+                return update.Value is TState result
+                    ? new MarketplaceCommitted<TState>(result, update.State)
+                    : throw new InvalidOperationException(
+                        "The committed marketplace response changed type.");
+            }
+            catch (Exception error) when (
+                track_orphans &&
+                !received_response &&
+                error is RequestTimeoutException or OperationCanceledException or TimeoutException)
+            {
+                int orphans = Volatile.Read(ref sent_attempts);
+                if (orphans > 0)
+                    RecordOrphans(session, tracked_key, orphans);
+                throw;
+            }
+            finally
+            {
+                if (track_orphans)
+                    LeaveTrackedRequest(session, tracked_key);
+            }
+        }
+        finally
+        {
+            channel?.Gate.Release();
+        }
+    }
+
+    private static bool MatchesSearch(
+        MarketplaceSearchRequest request,
+        MarketplaceOffers response)
+    {
+        bool has_min = request.MinimumPrice > 0;
+        bool has_max = request.MaximumPrice > 0;
+        bool nft_only = request.OfferSource is MarketplaceOfferSource.Collectibles;
+        bool furni_only = request.OfferSource is MarketplaceOfferSource.Furni;
+        if (!has_min && !has_max && !nft_only && !furni_only)
+            return true;
+        foreach (MarketplaceOffer offer in response.Offers)
+        {
+            if (has_min && offer.Price < request.MinimumPrice)
+                return false;
+            if (has_max && offer.Price > request.MaximumPrice)
+                return false;
+            if (nft_only && !offer.IsNft)
+                return false;
+            if (furni_only && offer.IsNft)
+                return false;
+        }
+        return true;
+    }
+
+    private static MessageKey TrackedContractKey(MarketplaceStateChangeKind kind) => kind switch
+    {
+        MarketplaceStateChangeKind.Search => MessageContracts.Marketplace.Offers.SearchResult.Key,
+        MarketplaceStateChangeKind.OwnOffers => MessageContracts.Marketplace.Offers.OwnSnapshot.Key,
+        MarketplaceStateChangeKind.Configuration => MessageContracts.Marketplace.Configuration.Snapshot.Key,
+        MarketplaceStateChangeKind.Eligibility => MessageContracts.Marketplace.Eligibility.Result.Key,
+        MarketplaceStateChangeKind.MakeResult => MessageContracts.Marketplace.Offers.MakeResult.Key,
+        MarketplaceStateChangeKind.CancelAllResult => MessageContracts.Marketplace.Offers.CancelAllResult.Key,
+        MarketplaceStateChangeKind.ClearHistoryResult => MessageContracts.Marketplace.Offers.ClearOwnHistoryResult.Key,
+        _ => default
+    };
+
+    private int RemainingMilliseconds(long started, int timeout_milliseconds)
+    {
+        double remaining = timeout_milliseconds - time_provider.GetElapsedTime(started).TotalMilliseconds;
+        return remaining <= 1 ? 1 : (int)Math.Ceiling(remaining);
+    }
+
+    private OrphanChannel GetOrphanChannel(Session session, MessageKey key)
+    {
+        lock (orphan_sync)
+        {
+            ResetOrphansIfSessionChanged(session);
+            if (!orphan_channels.TryGetValue(key, out OrphanChannel? channel))
+            {
+                channel = new OrphanChannel();
+                orphan_channels[key] = channel;
+            }
+            return channel;
+        }
+    }
+
+    private void EnterTrackedRequest(Session session, MessageKey key)
+    {
+        lock (orphan_sync)
+        {
+            ResetOrphansIfSessionChanged(session);
+            if (!orphan_channels.TryGetValue(key, out OrphanChannel? channel))
+            {
+                channel = new OrphanChannel();
+                orphan_channels[key] = channel;
+            }
+            PruneExpiredOrphans(channel);
+            channel.ActiveRequests++;
+        }
+    }
+
+    private void LeaveTrackedRequest(Session session, MessageKey key)
+    {
+        lock (orphan_sync)
+        {
+            if (orphan_channels.TryGetValue(key, out OrphanChannel? channel) &&
+                channel.ActiveRequests > 0)
+            {
+                channel.ActiveRequests--;
+            }
+            if (!ReferenceEquals(orphan_session, session))
+                ResetOrphansIfSessionChanged(interceptor.Session);
+        }
+    }
+
+    private void RecordOrphans(Session session, MessageKey key, int count)
+    {
+        long now = time_provider.GetTimestamp();
+        lock (orphan_sync)
+        {
+            if (!ReferenceEquals(interceptor.Session, session))
+                return;
+            ResetOrphansIfSessionChanged(session);
+            if (!orphan_channels.TryGetValue(key, out OrphanChannel? channel))
+            {
+                channel = new OrphanChannel();
+                orphan_channels[key] = channel;
+            }
+            PruneExpiredOrphans(channel);
+            for (int index = 0; index < count; index++)
+                channel.PendingExpirations.Enqueue(now);
+        }
+    }
+
+    private bool TryConsumeOrphan(Session session, MessageKey key)
+    {
+        lock (orphan_sync)
+        {
+            ResetOrphansIfSessionChanged(session);
+            if (!orphan_channels.TryGetValue(key, out OrphanChannel? channel))
+                return false;
+            PruneExpiredOrphans(channel);
+            if (channel.PendingExpirations.Count == 0)
+                return false;
+            channel.PendingExpirations.Dequeue();
+            return true;
+        }
+    }
+
+    private void ObserveUnsolicitedReply(Session? session, MessageKey key)
+    {
+        lock (orphan_sync)
+        {
+            ResetOrphansIfSessionChanged(session);
+            if (!orphan_channels.TryGetValue(key, out OrphanChannel? channel))
+                return;
+            PruneExpiredOrphans(channel);
+            if (channel.ActiveRequests == 0 && channel.PendingExpirations.Count > 0)
+                channel.PendingExpirations.Dequeue();
+        }
+    }
+
+    private void ClearOrphans()
+    {
+        lock (orphan_sync)
+        {
+            orphan_session = null;
+            foreach (OrphanChannel channel in orphan_channels.Values)
+                channel.PendingExpirations.Clear();
+        }
+    }
+
+    private void ResetOrphansIfSessionChanged(Session? session)
+    {
+        if (ReferenceEquals(orphan_session, session))
+            return;
+        orphan_session = session;
+        foreach (OrphanChannel channel in orphan_channels.Values)
+            channel.PendingExpirations.Clear();
+    }
+
+    private void PruneExpiredOrphans(OrphanChannel channel)
+    {
+        while (channel.PendingExpirations.Count > 0 &&
+            time_provider.GetElapsedTime(channel.PendingExpirations.Peek()) >= orphan_window)
+        {
+            channel.PendingExpirations.Dequeue();
+        }
     }
 
     private bool? SearchGrouping(Session session, bool combine_unique_offers)
@@ -718,6 +957,17 @@ internal sealed class MarketplaceService : IGameFeature
 
     private void OnStateChanged(MarketplaceStateUpdate update)
     {
+        if (update.Kind == MarketplaceStateChangeKind.Reset)
+        {
+            ClearOrphans();
+        }
+        else
+        {
+            MessageKey tracked_key = TrackedContractKey(update.Kind);
+            if (!tracked_key.IsEmpty)
+                ObserveUnsolicitedReply(interceptor.Session, tracked_key);
+        }
+
         DateTimeOffset received_at = time_provider.GetUtcNow();
         changed.Publish(new MarketplaceChanged(
             ChangeKind(update.Kind),
@@ -1055,6 +1305,13 @@ internal sealed class MarketplaceService : IGameFeature
 
     private void ThrowIfDisposed() =>
         ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+
+    private sealed class OrphanChannel
+    {
+        public SemaphoreSlim Gate { get; } = new(1, 1);
+        public Queue<long> PendingExpirations { get; } = new();
+        public int ActiveRequests;
+    }
 
     private readonly record struct MarketplaceCommitted<TState>(
         TState Value,

@@ -158,7 +158,7 @@ internal static class FriendsDescriptors
         "Changes the relationship marker shown for a friend.",
         [
             RequiredId("friend_id", "Friend identifier."),
-            new("relationship", typeof(RelationshipType), true, null, "Relationship marker.")
+            new("relationship", typeof(Relation), true, null, "Relationship marker.")
         ],
         MessageKeys.Friends.RelationshipSet,
         destructive: true,

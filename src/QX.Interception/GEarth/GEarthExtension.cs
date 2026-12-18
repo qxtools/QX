@@ -824,32 +824,33 @@ public class GEarthExtension : IInterceptor, IDisposable
 
         try
         {
+            ParserContext parserContext;
             lock (_catalog_sync)
-            {
-                originalPacket.Context = Messages.GetParserContext();
-                var intercept = new Intercept { Packet = originalPacket, Sequence = index };
-                try
-                {
-                    Publish(Intercepted, intercept, nameof(Intercepted));
-                    _dispatcher.Dispatch(intercept);
-                }
-                catch (Exception error)
-                {
-                    Diag.Error($"Interceptor dispatch failed: {error}", Category);
-                }
+                parserContext = Messages.GetParserContext();
 
-                serializedPacket = intercept.Packet;
-                isBlocked = intercept.IsBlocked;
-                finalHeader = serializedPacket.Header;
-                ReadOnlySpan<byte> finalSpan = serializedPacket.Buffer.Span;
-                isEdited = !payload.SequenceEqual(finalSpan) || finalHeader != packetHeader;
-                unchanged = !isEdited && isBlocked == initiallyBlocked && (!initiallyEdited);
-                if (!unchanged)
-                {
-                    editedPayloadLen = finalSpan.Length;
-                    editedPayload = ArrayPool<byte>.Shared.Rent(Math.Max(editedPayloadLen, 1));
-                    finalSpan.CopyTo(editedPayload);
-                }
+            originalPacket.Context = parserContext;
+            var intercept = new Intercept { Packet = originalPacket, Sequence = index };
+            try
+            {
+                Publish(Intercepted, intercept, nameof(Intercepted));
+                _dispatcher.Dispatch(intercept);
+            }
+            catch (Exception error)
+            {
+                Diag.Error($"Interceptor dispatch failed: {error}", Category);
+            }
+
+            serializedPacket = intercept.Packet;
+            isBlocked = intercept.IsBlocked;
+            finalHeader = serializedPacket.Header;
+            ReadOnlySpan<byte> finalSpan = serializedPacket.Buffer.Span;
+            isEdited = !payload.SequenceEqual(finalSpan) || finalHeader != packetHeader;
+            unchanged = !isEdited && isBlocked == initiallyBlocked && (!initiallyEdited);
+            if (!unchanged)
+            {
+                editedPayloadLen = finalSpan.Length;
+                editedPayload = ArrayPool<byte>.Shared.Rent(Math.Max(editedPayloadLen, 1));
+                finalSpan.CopyTo(editedPayload);
             }
         }
         finally

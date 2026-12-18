@@ -2,29 +2,6 @@ using Qx.Protocol;
 
 namespace Qx.Model;
 
-/// <summary>
-/// Specifies the relationship shown against a friend, which is what the client's heart, smile and
-/// bobba buttons set.
-/// </summary>
-public enum RelationshipType
-{
-    /// <summary>No relationship set.</summary>
-    /// <remarks>Setting it clears whatever was there.</remarks>
-    None = 0,
-    /// <summary>Heart.</summary>
-    Heart = 1,
-    /// <summary>Smile.</summary>
-    Smile = 2,
-    /// <summary>Bobba.</summary>
-    Bobba = 3
-}
-
-/// <summary>Represents one relationship type on a user's profile with how many friends have it.</summary>
-/// <param name="Type">The relationship type, using the <see cref="RelationshipType"/> numbering.</param>
-/// <param name="FriendCount">The number of friends with this relationship.</param>
-/// <param name="RandomFriendId">The identifier of one friend with this relationship, picked by the hotel.</param>
-/// <param name="RandomFriendName">The name of that friend.</param>
-/// <param name="RandomFriendFigure">The figure string of that friend.</param>
 public sealed record RelationshipEntry(
     int Type,
     int FriendCount,

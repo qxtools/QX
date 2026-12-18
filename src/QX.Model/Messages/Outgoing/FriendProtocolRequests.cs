@@ -103,20 +103,14 @@ public sealed record FriendSearchRequest(string Query) : IParserComposer<FriendS
         p.WriteString(value.Query);
 }
 
-/// <summary>Sent when the user sets the relationship shown for a friend.</summary>
-/// <remarks>Sent as the Flash <c>SetRelationshipStatus</c> message.</remarks>
-/// <param name="FriendId">The user id of the friend.</param>
-/// <param name="Relationship">The relationship to show, written as an integer. <see cref="RelationshipType.None"/> clears it.</param>
-public sealed record SetFriendRelationshipRequest(Id FriendId, RelationshipType Relationship)
+public sealed record SetFriendRelationshipRequest(Id FriendId, Relation Relationship)
     : IParserComposer<SetFriendRelationshipRequest>
 {
-    /// <summary>Parses the message from a packet.</summary>
-    /// <param name="p">The packet reader.</param>
     public static SetFriendRelationshipRequest Parse(in PacketReader p) =>
         FlashWire.Parse(in p, ParseFlash);
 
     private static SetFriendRelationshipRequest ParseFlash(in PacketReader p) =>
-        new(p.ReadId(), (RelationshipType)p.ReadInt());
+        new(p.ReadId(), (Relation)p.ReadInt());
 
     /// <summary>Composes the message into a packet.</summary>
     /// <param name="p">The packet writer.</param>
